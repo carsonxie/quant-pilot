@@ -32,23 +32,99 @@
 
 # 元数据
 metadata:
-  registry_version: "1.0"
-  last_updated: "2026-09-28"
-  total_factors: 0
+  registry_version: "1.1"
+  last_updated: "2026-11-25"
+  total_factors: 2
   active_factors: 0
   deprecated_factors: 0
-  evaluating_factors: 0
-  note: "factors 段 = Phase 1 收益预测因子 (待 P1-R2 填充); diagnostic_indicators 段 = Phase 1.1 诊断指标 (非收益预测因子, 不参与 IC 评估)"
+  evaluating_factors: 2
+  note: "factors 段 = Phase 1 收益预测因子 F1/F2 (evaluating; M3 评估); diagnostic_indicators 段 = Phase 1.1 诊断指标 (非收益预测因子, 不参与 IC 评估)"
 
 # 因子索引 (按类别分组)
 index:
-  量价: []
+  量价: ["F1", "F2"]
   基本面: []
   宏观: []
   情绪: []
 
-# 因子定义 (待 P0-D3 / P1-D1 开始填充)
-factors: {}
+# 因子定义 (Phase 1, P1-R2; 原始值由 factor_engineering.factors 计算)
+factors:
+  F1:
+    name: "动量_12-1区间"
+    version: "f1.0"
+    category: "量价"
+    direction: "正向"
+    status: "evaluating"
+    economic_hypothesis: >
+      中期趋势延续/信息扩散不足：过去 12 个月（剔除最近 1 个月）相对强势的 ETF
+      在下一期可能继续跑赢；经济含义是截面相对强弱，不是绝对方向判断。
+    formula: "TR_(t-21) / TR_(t-252) - 1（精确端点比值；TR=总收益研究序列）"
+    description: "12-1 动量：跳过最近 21 个交易日，用 252 日前的总收益端点比值"
+    inputs: "tr_index（data/cleaned/research_prices，rp:v1；总收益，非成交价）"
+    units: "比例"
+    window: "lookback=252, skip=21（1 月≈21 交易日）"
+    availability: "日频；决策时点=每月最后一个交易日；标签需 21 交易日成熟"
+    missing_policy: "历史不足 253 或端点空 → null；不填充/不外推"
+    preprocessing: "截面百分位 rank（0–1；缺失不参与；不做行业/市值中性化）"
+    horizon: "21 交易日（月末→下一月末；收盘到收盘预测口径）"
+    applicable_universe: "19 只 ETF 研究池；按当日可用标的；组合执行遵守 can_buy"
+    code_path: "factor_engineering.factors::momentum_12_1"
+    added_phase: "P1"
+    added_date: "2026-11-25"
+    params:
+      lookback: 252
+      skip: 21
+      min_samples: 253
+    evaluation:
+      ic_mean: null
+      ic_std: null
+      ir: null
+      quantile_monotonic: null
+      note: "M3 待评估（不得以 P11 诊断测试替代）"
+    related_factors: ["F2"]
+    used_by: ["P1-M3 RankIC/ICIR（待）"]
+    change_log:
+      - date: "2026-11-25"
+        change: "初始注册（f1.0）"
+        reason: "P1-R2 首轮候选因子；复用 technical.calc_momentum_12_1"
+  F2:
+    name: "低波_20日实现波动率"
+    version: "f2.0"
+    category: "量价"
+    direction: "反向"
+    status: "evaluating"
+    economic_hypothesis: >
+      低波动异象/风险调整收益：已实现波动率较低的 ETF 在同等收益下风险更低，
+      截面中可能获得更好的风险调整表现；方向为反向（波动越低得分越高）。
+    formula: "std(ln(TR_t/TR_{t-1}), 20), ddof=1, 日频未年化"
+    description: "20 日实现波动率（总收益对数收益样本标准差）"
+    inputs: "tr_index（data/cleaned/research_prices，rp:v1；总收益）"
+    units: "比例（日频，未年化）"
+    window: "20 个交易日"
+    availability: "日频；决策时点=月末；标签需 21 交易日成熟"
+    missing_policy: "有效收益样本 <20 → null；不填充"
+    preprocessing: "截面百分位 rank（0–1；反向：1-rank）；缺失不参与"
+    horizon: "21 交易日"
+    applicable_universe: "19 只 ETF 研究池；按当日可用标的"
+    code_path: "factor_engineering.factors::low_vol_20"
+    added_phase: "P1"
+    added_date: "2026-11-25"
+    params:
+      window: 20
+      min_periods: 20
+      min_samples: 21
+    evaluation:
+      ic_mean: null
+      ic_std: null
+      ir: null
+      quantile_monotonic: null
+      note: "M3 待评估（不得以 P11 诊断测试替代）"
+    related_factors: ["F1"]
+    used_by: ["P1-M3 RankIC/ICIR（待）"]
+    change_log:
+      - date: "2026-11-25"
+        change: "初始注册（f2.0）"
+        reason: "P1-R2 第二个候选因子；复用 technical.calc_return_volatility"
 
 # ============================================================
 # 诊断指标 (Phase 1.1, P11-M3; 用途=diagnostic)

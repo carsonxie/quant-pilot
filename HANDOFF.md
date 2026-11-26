@@ -1,8 +1,8 @@
 # HANDOFF.md — Session 交接文档
 
-> **生成时间**: 2026-11-25（Phase 1 M1-02 完成）| **分支**: `main` | **最新提交**: `d6bfbb9 phase 1.1 done`（工作区有 Phase 1 未提交改动）
-> **当前状态**: Phase 1.1 ✅ 完成；**Phase 1：P1-M0 ✅ / P1-M1-01 ✅ / P1-M1-02 ✅**；P1-M1-03 待启动
-> **下一步**: M1-03 权益入账（模拟账户）→ M1-04 A 回测状态化 ATR 对齐 → M2 因子注册；真实账户启用 Gate 未触发
+> **生成时间**: 2026-11-25（Phase 1 M2 完成）| **分支**: `main` | **最新提交**: `5a69f20 phase 1.1 done`（M1-01/02 已提交；M1-03/04/05 + M2 未提交）
+> **当前状态**: Phase 1.1 ✅ 完成；**Phase 1：P1-M0 ✅ / P1-M1 ✅ / P1-M2 ✅**；M3 RankIC/ICIR 待启动
+> **下一步**: M3 RankIC/ICIR（月末决策、21 日成熟标签、Spearman、ICIR 不年化、3 组小截面；评估落库 experiments）→ M4 B0/B1/A 对照与消融；真实账户启用 Gate 未触发
 
 ## Phase 1 进度快照（2026-11-25）
 
@@ -10,7 +10,11 @@
 - **决策**: I-02 保持 3.14 + 自研（不装 vectorbt/alphalens）；F1 12-1 动量 + F2 20 日低波；样本 2019–22 / 23–24 / 25–26
 - **权益事件（M1-01/M1-02）**: 13/13 官方核验并**已应用真实库**（13 verified；**512690 2021-12-31 = 0.35 元/份分红**；**512100 = 合并 0.36555**；510500 = 拆分 1.14542 补登记）；备份 `quant_pilot_20261125_221003_pre_equity_apply.duckdb`；报告 `equity_apply_report.json`
 - **研究价格（M1-02）**: `src/data_pipeline/research_prices.py` + `scripts/materialize_research_prices.py`；版本 **`rp:v1:84b73c560c57`**；19 标的、13 事件、0 未核验跳变；输出 `data/cleaned/research_prices/`
-- **测试**: **672/672**（2026-11-25；新增研究价格 9 例）
+- **权益入账（M1-03）**: `src/data_pipeline/equity_accounting.py` + `scripts/apply_equity_to_account.py`（默认 dry-run；真实账户 `--allow-real`）+ `scripts/rehearsal_m1_3.py`；副本演练 14 笔（12 份额变动 + 分红 2 笔），现金 66,157.00 / 应收 0 / 持仓全对；幂等 0 新增/14 去重；**真实库 0 账户未动**
+- **状态化 ATR（M1-04）**: `custom_loop` 可选 `stateful_atr`（默认关）复用 daily `update_position_states`；T 收盘触发→T+1 开盘卖出、当日禁回补、冷却期禁买；510300 关闭偏差 0.043%（保持），开启首个止损 2019-03-08 且独立回放 `match=true`
+- **口径/文档（M1-05）**: `CALIBER_NOTE` 明确"执行/估值用原始价、不注入分红/份额事件；研究总收益 rp:v1；权益入账独立"；README/HANDOFF/记忆同步；`register_equity_events.py --apply` 增加 **verified 保护**（不覆盖官方比例/分红）
+- **因子注册（M2）**: F1 `momentum_12_1`（252/21，tr_index）+ F2 `low_vol_20`（20 日，反向）；`factor_registry.yaml` F1/F2（evaluating）；`uv run factor-check` 双向一致 + 冒烟；截面百分位 rank 预处理
+- **测试**: **713/713**（2026-11-25；M2 新增因子 8 + 预处理 11 + 注册校验 6）
 - **证据**: `data/backups/equity_event_verification_curated.json`；`data/backups/probe_phase1_equity_events_20261124_225442.json`；`data/backups/512100_merge_20220902.pdf`
 - **注意**: 库内行情截止 2026-09-29；如需更新走 daily 增量并处理权益事件阻断，勿全量 fetch-data 绕过
 
@@ -20,19 +24,21 @@
 
 1. `AGENTS.md` — 仓库最高准则（v3.0）
 2. **本文件 HANDOFF.md** — 收官状态、已知限制与恢复路径、下一步
-3. **`docs/task-phase1.1.md` — §11 验收与交接报告**（P11-A1–A10 对照 / 在线演示 / P11-D1–D9 / 支持矩阵 / P1 独立状态 / 运行命令）
-4. `docs/PROJECT_MEMORY.md` — EV-028…EV-034、I-01…I-09、§七常用命令
-5. `docs/spec.md`（v3.1）— 业务定义（§8.4 = Phase 1.1；§8.3 = Phase 1 保留）
-6. `docs/plan-phase1.1.md` — 本阶段实施方法（已执行完毕，历史参考）
-7. `docs/task-phase0.5.md` + `docs/phase0.5-audit.md` — Phase 0.5 历史与审计
+3. **`docs/task-phase1.md` — Phase 1 任务、评估契约与证据**（P1-M0/M1/M2 ✅；M3 待启动）
+4. `docs/task-phase1.1.md` — §11 验收与交接报告（P11-A1–A10 对照 / 在线演示 / 支持矩阵 / 历史参考）
+5. `docs/PROJECT_MEMORY.md` — EV-028…EV-039、I-01…I-09、§七常用命令
+6. `docs/spec.md`（v3.1）— 业务定义（§8.3 = Phase 1；§8.4 = Phase 1.1；§8.5 = Phase 1.5）
+7. `docs/plan-phase1.1.md` — Phase 1.1 实施方法（已执行完毕，历史参考）
+8. `docs/task-phase0.5.md` + `docs/phase0.5-audit.md` — Phase 0.5 历史与审计
 
 ### ⚠️ 状态认知（务必先消化）
 
-- **Phase 0.5 + M8 完成**（2026-09-20）；**Phase 1.1 完成**（2026-09-29）：面板新增"单标的诊断"模块 —— 我的持仓／观察名单／探索入口、技术风险分与三态（正常/警戒/防御）、六个月日 K 线（全史预热）、条件检查（股票财务/估值 + ETF 资料费率流动性折溢价）、诊断快照与状态变化。
-- **Phase 1 研究（P1-R1–R6）全部未开始**，不被 Phase 1.1 完成注销。建议顺序：**P1-R1（含 I-09 方案2 权益入账，真实持仓前必须完成；A 回测风控对齐）→ P1-R2/R3（少量因子 + RankIC/ICIR）→ P1-R4/R5（对照/消融/时间划分/成本压力）→ P1-R6（vectorbt 或等价对照，I-02 版本决策）**。
-- 真实库：schema **v8**；19 只池内 ETFs（行情至 2026-09-18，诊断刷新可推进单标的至最新）；诊断数据：`securities` 7179 行 / `diag_price_daily` 约 1.1 万行 / `diagnostic_snapshots` 5 份（演示样本）/ `watchlist` 2 条（510300、601398）；**交易类事实保持**：0 账户 / 0 建议 / 实验表不变。
+- **Phase 0.5 + M8 完成**（2026-09-20）；**Phase 1.1 完成**（2026-09-29）；**Phase 1 M1 数据/账本/回测前置完成**（2026-11-25，P1-R1 ✅）。
+- **Phase 1 剩余研究**：M3 RankIC/ICIR（月末决策、21 日成熟标签、Spearman、ICIR 不年化、3 组小截面；评估落库 `experiments`）→ M4 B0/B1/A 对照与消融 → M5 时间划分/成本压力 → M6 独立验证与验收；**不自动开始**。
+- 真实库：schema **v8**；19 只 ETFs（行情至 **2026-09-29**）；`equity_events` **13 条全部 verified**（官方拆分/合并比例 + 1 条分红 0.35 元/份）；诊断数据：`securities` 7179 / `diag_price_daily` 11,943 / `diagnostic_snapshots` 6 / `watchlist` 3（含 603237）；**0 账户 / 0 建议 / 实验表 0**。
 - 研究规则声明：技术评分（diag-v0.1-research）与条件阈值（cond-v0.1-research）均为**研究示例**，未经有效性验证，页面已标注；缺失不视为低风险。
-- **未提交改动**: M6–M8 + Phase 1.1 全部（新文件含 `src/data_pipeline/{market_data,securities,diag_data,fundamental_data}.py`、`src/factor_engineering/technical.py`、`src/strategies/{diagnosis,condition_checks}.py`、`src/orchestration/diagnosis_service.py`、`dashboard/{diagnostics_data,diagnostics_app}.py`、`config/{diagnostics,condition_rules}.yaml`、`scripts/*`、12 个测试文件、文档）。**不要丢弃**；提交前跑 `uv run pytest tests/ -q` + `uv run ruff check`。
+- 研究口径（P1-M1）：研究总收益序列 `rp:v1:84b73c560c57`（`data/cleaned/research_prices/`，不用于成交）；权益入账仅模拟账户验证（真实账户需 `--allow-real`）；回测引擎执行/估值仍用原始价，**未注入分红/份额事件**。
+- **未提交改动**: M1-03/04/05（`equity_accounting.py`、`custom_loop.py` 状态化 ATR、新测试/脚本、文档）；M1-01/02 已提交为 `5a69f20`。**不要丢弃**；提交前跑 `uv run pytest tests/ -q`（688）+ `uv run ruff check`。
 
 ---
 
@@ -121,14 +127,14 @@ uv run daily / fetch-data / backtest / baseline / account-import  # 既有命令
 
 ## 下一步（由用户确认）
 
-- **Phase 1 研究**（规划见 `docs/task-phase1.1.md` §6 与 `docs/plan.md` §8）：先 P1-R1（I-09 方案2 权益入账 + A 回测风控对齐），再 P1-R2/R3 因子与 RankIC/ICIR，R4/R5 对照与成本，R6 独立对照（先做 I-02 决策）。**不自动开始。**
+- **M3 RankIC/ICIR**（`docs/task-phase1.md`）：月末决策、21 日成熟标签、Spearman、ICIR 不年化、3 组小截面；评估落库 `experiments`（kind=factor_eval）；只使用成熟标签，不碰测试集。**不自动开始。**
 - 可选准备：录入真实账户（`account-import`）写入 `settings.rebalancing.account`，观察 paper 运行（真实账户启用 Gate 的前瞻证据）。
-- 可选：打开面板体验单标的诊断（真实库已有 5 份演示快照与 2 条观察名单，可直接查看）。
-- 待核验清单：`equity_events` 12 条推断值（优先 512100）；510500 2022-08-29 边界项。
+- 可选：打开面板体验单标的诊断（真实库已有 6 份演示快照与 3 条观察名单，可直接查看）。
+- 权益事件：13 条全部 verified（官方比例 + 1 条分红）；512100/510500 已核验，无需再推断。
 
 ---
 
 ## 收尾说明
 
-- Phase 1.1 完成 ≠ 允许实盘、≠ 自动进入 Phase 1：真实账户启用 Gate 未触发（需用户明确启用 + 账户核对 + 前瞻运行证据）。
-- 提交建议：`uv run pytest tests/ -q`（663）+ `uv run ruff check`（新文件零告警，存量除外）后统一提交。
+- Phase 1.1 / Phase 1 M1 完成 ≠ 允许实盘、≠ 自动进入下一阶段：真实账户启用 Gate 未触发（需用户明确启用 + 账户核对 + 前瞻运行证据）。
+- 提交建议：`uv run pytest tests/ -q`（688）+ `uv run ruff check`（新文件零告警，存量除外）后统一提交。

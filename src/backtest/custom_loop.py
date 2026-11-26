@@ -36,6 +36,9 @@ from datetime import date
 
 import polars as pl
 
+from strategies.risk_manager import RiskManager
+from strategies.strategy_states import PositionState, update_position_states
+
 logger = logging.getLogger(__name__)
 
 # ---- 常量 ----
@@ -78,6 +81,7 @@ class _Lot:
 
     shares: int
     unlock_date: date   # 份额可卖起始日 (T+0 = 成交当日; T+1 = 次一交易日)
+    open_date: date | None = None  # 批次建立日 (持有期高水位起点)
 
 
 @dataclass
@@ -94,6 +98,11 @@ class _Position:
     def available(self, d: date) -> int:
         """d 日可卖份额 (解锁日 ≤ d 的批次合计)."""
         return sum(lot.shares for lot in self.lots if lot.unlock_date <= d)
+
+    def entry_date(self) -> date | None:
+        """持仓建立日 (最早批次; 无批次日期 → None)."""
+        dates = [lot.open_date for lot in self.lots if lot.open_date is not None]
+        return min(dates) if dates else None
 
     def locked_unlock_date(self, d: date) -> date | None:
         """d 日仍锁定批次的最早解锁日 (无则 None)."""
@@ -114,8 +123,14 @@ class _Position:
         return consumed
 
 
-# 价格/权益口径说明 (C09/A0-4): 当前使用不复权价格, 不含分红/权益事件
-CALIBER_NOTE = "价格口径: 不复权 (Sina); 不含分红/权益事件 — 完整账本验收待 M2"
+# 价格/权益口径说明 (C09/A0-4; P1-M1-05):
+# - 执行/估值使用 Sina 不复权原始价; 本引擎不注入分红/份额事件到 NAV。
+# - 研究总收益序列见 data_pipeline.research_prices (rp:v1; 拆分/分红已调整, 不用于成交)。
+# - 权益事件入账见 data_pipeline.equity_accounting (模拟账户; 真实账户需显式启用)。
+CALIBER_NOTE = (
+    "价格口径: 执行/估值用不复权原始价; 未注入分红/份额事件 "
+    "(研究总收益序列 rp:v1 见 research_prices; 权益入账见 equity_accounting)"
+)
 
 
 @dataclass
@@ -127,6 +142,8 @@ class BacktestResult:
     initial_cash: float
     metrics: dict[str, float] = field(default_factory=dict)
     caliber_note: str = CALIBER_NOTE
+    stop_events: list[dict] = field(default_factory=list)  # 状态化 ATR 触发记录
+    stateful_atr: bool = False
 
     def summary(self) -> str:
         """人类可读摘要."""
@@ -162,6 +179,10 @@ class CustomLoopBacktest:
         settlement: dict[str, str],
         cost: dict | None = None,
         position_cap: float | dict[date, float] | None = None,
+        *,
+        stateful_atr: bool = False,
+        risk_manager: RiskManager | None = None,
+        cooldown_days: int = 5,
     ) -> None:
         """初始化引擎.
 
@@ -170,6 +191,10 @@ class CustomLoopBacktest:
             settlement: symbol → "T+0" | "T+1" (来自 DuckDB etf_metadata)
             cost: trading_cost 配置 (缺省用 settings.yaml 同款默认值)
             position_cap: 动态仓位上限; None=100%; float=常量; dict=逐日映射
+            stateful_atr: True 时启用与 daily 同源的持有期状态化 ATR (默认 False,
+                保持既有买入持有验收不变; 供 A 路径/消融)
+            risk_manager: ATR 参数提供者 (缺省 RiskManager())
+            cooldown_days: 止损退出后的冷却天数 (自然日近似, 与 daily 一致)
         """
         if initial_cash <= 0:
             raise ValueError(f"initial_cash 必须为正: {initial_cash}")
@@ -178,6 +203,9 @@ class CustomLoopBacktest:
         self.settlement = {s: str(t).upper() for s, t in settlement.items()}
         self.cost = {**_DEFAULT_COST, **(cost or {})}
         self.position_cap = position_cap
+        self.stateful_atr = bool(stateful_atr)
+        self.risk_manager = risk_manager or RiskManager()
+        self.cooldown_days = max(0, int(cooldown_days))
 
         # 运行时状态
         self.cash = float(initial_cash)                # 可用现金 (卖出款当日可用于买入)
@@ -189,6 +217,12 @@ class CustomLoopBacktest:
         self.nav_records: list[dict] = []
         self.last_nav = float(initial_cash)
         self.last_close: dict[str, float] = {}
+
+        # 状态化 ATR (与 daily strategy_states 同源)
+        self.position_states: dict[str, PositionState] = {}
+        self.stop_events: list[dict] = []
+        self._stop_keys: set[tuple[str, date]] = set()
+        self._ohlcv: pl.DataFrame | None = None
 
         # 市场数据 (run 时准备)
         self.dates: list[date] = []
@@ -217,15 +251,34 @@ class CustomLoopBacktest:
             BacktestResult
         """
         self._prepare_market_data(ohlcv)
+        self._ohlcv = ohlcv
         weights_by_date = self._prepare_weights(target_weights)
 
         for i, d in enumerate(self.dates):
+            signal_date = self.dates[i - 1] if i > 0 else None
+            blocked_buys: set[str] = set()
+            if self.stateful_atr and signal_date is not None:
+                # T 日收盘评估 (state 用 ≤T 的数据), 触发后 T+1 开盘卖出
+                blocked_buys = self._update_stateful_stops(signal_date)
+
             # ---- 开盘撮合 ----
             self._open_session(d)
-            if i > 0:
-                signal_date = self.dates[i - 1]
-                if signal_date in weights_by_date:
-                    self._rebalance_to_target(weights_by_date[signal_date], d)
+            if self.stateful_atr and signal_date is not None:
+                self._execute_stop_sells(d)
+                blocked_buys |= self._active_cooldowns(d)
+
+            if i > 0 and signal_date in weights_by_date:
+                target = weights_by_date[signal_date]
+                if blocked_buys:
+                    target = {
+                        sym: weight for sym, weight in target.items()
+                        if sym not in blocked_buys
+                    }
+                held_blocked = {
+                    sym for sym in blocked_buys
+                    if sym in self.positions and self.positions[sym].shares > 0
+                }
+                self._rebalance_to_target(target, d, skip_symbols=held_blocked)
 
             # ---- 收盘估值 ----
             position_value = self._mark_to_market(d)
@@ -248,6 +301,8 @@ class CustomLoopBacktest:
             trades=list(self.trades),
             initial_cash=self.initial_cash,
             metrics=metrics,
+            stop_events=list(self.stop_events),
+            stateful_atr=self.stateful_atr,
         )
 
     # ------------------------------------------------------------------
@@ -320,6 +375,66 @@ class CustomLoopBacktest:
         return self.dates[idx + 1]
 
     # ------------------------------------------------------------------
+    # 状态化 ATR (与 daily strategy_states 同源)
+    # ------------------------------------------------------------------
+
+    def _update_stateful_stops(self, as_of: date) -> set[str]:
+        """T 日收盘更新持有期状态; 返回本轮禁止买入的标的集合."""
+        held = {sym for sym, pos in self.positions.items() if pos.shares > 0}
+        entry_dates = {
+            sym: entry for sym, pos in self.positions.items()
+            if pos.shares > 0 and (entry := pos.entry_date()) is not None
+        }
+        data = self._ohlcv
+        if data is not None:
+            data = data.filter(pl.col("date") <= as_of)
+        states, triggered, cooldown = update_position_states(
+            self.position_states, self.risk_manager, data,
+            held_symbols=held, entry_dates=entry_dates, as_of=as_of,
+            cooldown_days=self.cooldown_days,
+        )
+        self.position_states = states
+        for symbol in triggered:
+            state = states.get(symbol)
+            if state is None or state.exit_date is None:
+                continue
+            key = (symbol, state.exit_date)
+            if key in self._stop_keys:
+                continue
+            self._stop_keys.add(key)
+            self.stop_events.append({
+                "symbol": symbol,
+                "signal_date": state.exit_date.isoformat(),
+                "stop_price": state.stop_price,
+                "high_water": state.high_water,
+                "atr": state.atr,
+                "exit_reason": state.exit_reason,
+            })
+        blocked = set(triggered) | set(cooldown)
+        blocked |= {sym for sym, state in states.items() if state.pending_exit}
+        return blocked
+
+    def _execute_stop_sells(self, d: date) -> None:
+        """开盘执行已触发的状态化止损 (卖出全部持仓; 锁定份额顺延)."""
+        for symbol in sorted(self.position_states):
+            state = self.position_states[symbol]
+            if not state.pending_exit:
+                continue
+            pos = self.positions.get(symbol)
+            if pos is None or pos.shares <= 0:
+                continue
+            self._execute_sell(symbol, pos.shares, d, note="状态化ATR止损")
+
+    def _active_cooldowns(self, d: date) -> set[str]:
+        """d 日仍处于止损后冷却期的标的 (禁止新买)."""
+        return {
+            symbol for symbol, state in self.position_states.items()
+            if not state.has_position
+            and state.cooldown_until is not None
+            and d < state.cooldown_until
+        }
+
+    # ------------------------------------------------------------------
     # 开盘撮合
     # ------------------------------------------------------------------
 
@@ -341,10 +456,13 @@ class CustomLoopBacktest:
                 deferred.append(order)
         self.pending_sells = deferred
 
-    def _rebalance_to_target(self, target: dict[str, float], d: date) -> None:
+    def _rebalance_to_target(
+        self, target: dict[str, float], d: date, *, skip_symbols: set[str] | None = None,
+    ) -> None:
         """将组合调整至目标权重 (以开盘价成交, 卖出先于买入)."""
         nav_base = self.last_nav
         cap = self._cap_for(d)
+        skip = skip_symbols or set()
 
         sum_w = sum(w for w in target.values() if w > 0)
         scale = 0.0 if sum_w <= 0 else min(1.0, cap / sum_w)
@@ -361,7 +479,7 @@ class CustomLoopBacktest:
             target_value = nav_base * w * scale
             target_shares[sym] = int(target_value / price / LOT_SIZE) * LOT_SIZE
 
-        all_syms = sorted(set(self.positions) | set(target_shares))
+        all_syms = sorted((set(self.positions) | set(target_shares)) - skip)
 
         # 卖出优先 (释放资金; A股卖出资金当日可用)
         for sym in all_syms:
@@ -479,7 +597,7 @@ class CustomLoopBacktest:
         unlock_date = d if settlement_type == "T+0" else self._next_trading_day(d)
 
         pos = self.positions.setdefault(symbol, _Position())
-        pos.lots.append(_Lot(shares=exec_shares, unlock_date=unlock_date))
+        pos.lots.append(_Lot(shares=exec_shares, unlock_date=unlock_date, open_date=d))
         pos.cost_basis += amount + commission
         # 可取现金不得超过可用现金 (买入花费后收紧; 当日卖出款不可取)
         self.cash_withdrawable = max(0.0, min(self.cash_withdrawable, self.cash))
@@ -591,6 +709,8 @@ def run_custom_backtest(
     initial_cash: float,
     settings: dict | None = None,
     position_cap: float | dict[date, float] | None = None,
+    stateful_atr: bool = False,
+    cooldown_days: int = 5,
 ) -> BacktestResult:
     """回测入口 (自研轻量循环 v0.1).
 
@@ -599,18 +719,31 @@ def run_custom_backtest(
         target_weights: 目标权重 (date=信号日, symbol, weight)
         settlement: symbol → "T+0" | "T+1"
         initial_cash: 初始资金
-        settings: 完整 settings 字典; 取 trading_cost 段 (缺省用内置默认)
+        settings: 完整 settings 字典; 取 trading_cost / risk_management 段
         position_cap: 动态仓位上限 (None=100%)
+        stateful_atr: True 时启用与 daily 同源的持有期状态化 ATR (默认 False)
+        cooldown_days: 止损退出后的冷却天数
 
     Returns:
         BacktestResult
     """
     cost = (settings or {}).get("trading_cost", {})
+    risk_cfg = (settings or {}).get("risk_management", {})
+    risk_manager = RiskManager(
+        atr_period=int(risk_cfg.get("atr_period", 14)),
+        atr_multiplier=float(risk_cfg.get("atr_multiplier", 2.0)),
+        safe_position_pct=float(risk_cfg.get("safe_position_pct", 0.30)),
+        plunge_threshold=float(risk_cfg.get("plunge_threshold", 30.0)),
+        min_hold_days=int(risk_cfg.get("min_hold_days", 3)),
+    )
     engine = CustomLoopBacktest(
         initial_cash=initial_cash,
         settlement=settlement,
         cost=cost,
         position_cap=position_cap,
+        stateful_atr=stateful_atr,
+        risk_manager=risk_manager,
+        cooldown_days=cooldown_days,
     )
     return engine.run(ohlcv, target_weights)
 

@@ -5,8 +5,9 @@
 > **第一次使用？请先读 [`docs/user_guide.md`](docs/user_guide.md)** —— 从安装、配置、添加 ETF、
 > 录入交易到读懂输出的完整手册。
 
-> **状态**: Phase 0.5 已完成（M1–M7）。**仅为研究与模拟用途** —— 未接入真实账户、不构成投资建议；
-> Phase 0.5 完成 ≠ 允许实盘，也不自动进入下一阶段。真实账户启用需另行评估（见文末"安全边界"）。
+> **状态**: Phase 0.5 与 Phase 1.1 已完成；**Phase 1 研究进行中**（P1-M1/M2 已完成；M3 RankIC/ICIR 待启动）。
+> **仅为研究与模拟用途** —— 未接入真实账户、不构成投资建议；阶段完成 ≠ 允许实盘，
+> 真实账户启用需另行评估（见文末"安全边界"）。
 
 ## 快速开始
 
@@ -27,11 +28,12 @@ uv run daily
 | --- | --- |
 | `uv run daily` | 每日盘后主流程（推送需 `PUSHPLUS_TOKEN` 环境变量；未配置时安全跳过） |
 | `uv run fetch-data` | 全量/增量取数（历史重建；⚠️ 勿用于绕过拆分日阻断, 见"数据问题"） |
-| `uv run backtest` | 回测（510300 买入持有偏差 <1% + T+0/T+1 交收对照） |
+| `uv run backtest` | 回测（510300 买入持有偏差 <1% + T+0/T+1 交收对照；状态化 ATR 默认关闭） |
+| `uv run factor-check` | 因子注册表 ↔ 代码双向校验（F1/F2；CI） |
 | `uv run baseline --strategy B0\|B1` | B0/B1 基准模拟（研究示例配置; `--write-account` 落库模拟账户） |
 | `uv run account-import ...` | 账户事件录入（真实成交/出入金唯一通道） |
 | `uv run streamlit run dashboard/app.py` | 面板：账户与信号（只读）＋ **单标的诊断**（Phase 1.1；刷新/观察名单经受控写入口） |
-| `uv run pytest tests/ -q` | 全量测试（663） |
+| `uv run pytest tests/ -q` | 全量测试（713） |
 
 ## 账户事件录入（Phase 0.5）
 
@@ -63,7 +65,7 @@ uv run baseline --strategy B0 --write-account                        # 同时把
 - B1 检查日 = 每周最后交易日；`band_points`（5pp 示例）由实际权重漂移触发（目标不变也检查）
 - 结果：`data/backtests/<experiment_id>.parquet`（NAV 序列）+ `.json`（摘要）；实验记录写 `experiments` 表（含失败留痕）
 - 成本情景命名来自 `trading_cost.scenario`（当前 `legacy_stress` = 旧压力情景，非校准）
-- 已知限制：Sina 不复权价格不含分红/权益事件（含未调整拆分跳变，I-09）；期间收益按同口径比较
+- 已知限制：B0/B1 仍按 Sina 不复权价执行/估值（未注入分红/份额事件）；研究因子使用 `research_prices` 总收益序列
 
 ## 绩效口径（Phase 0.5 M6）
 
@@ -72,13 +74,28 @@ uv run baseline --strategy B0 --write-account                        # 同时把
 - 只有日线数据时，现金流时点按"日终估值点"近似并随报告标注，不把未知时点当作精确 TWR
 - 面板（只读连接）提供：实际 vs 目标、待处理建议与反馈、B0/B1/A 净值对照（各账户独立，不相加）
 
+## Phase 1 研究基础设施（P1-M1/M2，2026-11-25）
+
+- **因子注册（P1-M2）**：F1 12-1 动量 + F2 20 日低波（`config/factor_registry.yaml`，status=evaluating）；
+  `uv run factor-check` 做注册表↔代码双向校验（含 320 点冒烟）。
+- **研究价格（总收益）**：`uv run python scripts/materialize_research_prices.py` → `data/cleaned/research_prices/`
+  （版本 `rp:v1:<hash>`；`tr_index` 为总收益指数、`adj_*` 为拆分复权；**不用于成交/账本**）。
+- **权益事件入账（模拟账户）**：`uv run python scripts/apply_equity_to_account.py --account <paper>`（默认 dry-run；
+  `--apply` 写入纸面账户；真实账户必须 `--allow-real` 且由用户明确启用）。
+  - 拆分/合并 → `share_change`；分红 → `dividend_accrual` + `dividend_payment`；权益按事件日前持仓计算。
+- **状态化 ATR 回测对照**：`uv run python scripts/rehearsal_m1_4.py`（510300 关闭偏差 <1%；开启后 T 日收盘触发、
+  T+1 开盘卖出；独立回放对齐）。
+- **事件核验证据**：`data/backups/equity_event_verification_curated.json`（13/13 verified）；研究价格版本 `rp:v1:84b73c560c57`。
+- **口径边界**：执行/估值用原始价；研究因子用总收益序列；回测引擎仍不注入分红/份额事件；真实账户 Gate 未触发。
+
 ## 数据问题与操作约束
 
 - **I-09 未调整拆分/权益事件**：历史数据含跳变。已建**权益事件登记表**（`equity_events`, schema v7）与
   **拆分感知质检**：命中已登记事件（日期+比例一致）→ 记为 info 不阻断；未登记跳变仍按 critical 隔离。
+  - 当前 **13 条全部 verified**（12 条原事件 + 510500 2022-08-29）：11 条官方拆分/合并比例 + 1 条分红
+    （512690 2021-12-31 = 0.35 元/份，非份额折算）；512100 2022-09-05 为 2022-09-02 份额合并（0.36555）。
   - 查看未登记跳变：`uv run python scripts/register_equity_events.py --check`
-  - 登记已核验清单（幂等）：`uv run python scripts/register_equity_events.py --apply`
-  - 当前已登记 12 条（11 条份额折算 + 512690 2021-12-31），全部为**推断值待核验**；官方数据接入后升级。
+  - `--apply` 仅登记/补齐未核验跳变；**不会覆盖已核验事件**（verified 保护）。
   - ⚠️ 仍**不得用全量 `fetch-data` 绕过**未登记跳变；应人工核验后登记，再让 daily 正常通过。
 - **I-03 跨境 ETF 缺 NAV**：溢价检查为必需的产品缺 NAV → 禁新买（unknown 记录），持仓保留；
   解锁需接入 NAV 数据（`nav_daily` 表已就绪）。
@@ -87,8 +104,7 @@ uv run baseline --strategy B0 --write-account                        # 同时把
 
 ## 开发阶段与安全边界
 
-- Phase 0 / 0.5 已完成（数据管道、五层漏斗、账户与四类记录、ETF 四层池、目标→建议统一、
-  B0/B1 基准、绩效与面板）。
-- 后续：Phase 1（少量因子验证）、Phase 1.5（风险/因子归因与策略治理）、Phase 2（可选 ML）、Phase 3（远期）。
+- Phase 0 / 0.5 / 1.1 已完成；**Phase 1 研究进行中**（P1-M1 数据/账本/回测前置 + P1-M2 因子注册完成；M3 RankIC/ICIR 待启动）。
+- 后续：Phase 1（F1/F2 因子、RankIC/ICIR、B0/B1/A 对照）、Phase 1.5（风险/因子归因与策略治理）、Phase 2（可选 ML）、Phase 3（远期）。
 - **Gate**：工程 Gate（公式/时序/账本/错误处理）与 P05 验收已完成；**真实账户启用 Gate 未触发** ——
   需账户核对、明确配置、缺陷关闭、前瞻运行证据与用户明确启用，均不随本阶段完成自动满足。

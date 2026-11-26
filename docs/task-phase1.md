@@ -1,6 +1,6 @@
 # task-phase1.md — Phase 1 少量策略验证：任务、评估契约与验收证据
 
-> **生成**: 2026-11-24（Coding Agent） | **状态**: **Phase 1 进行中（P1-M0 ✅；P1-M1-01 ✅；P1-M1-02 ✅；P1-M1-03 待启动）**
+> **生成**: 2026-11-24（Coding Agent） | **状态**: **Phase 1 进行中（P1-M0 ✅；P1-M1 全部 ✅；P1-M2 ✅；M3 RankIC/ICIR 待启动）**
 > **需求依据**: `docs/spec.md` v3.1 §8.3（P1-R1–R6）、§7.1–§7.3（实验/指标/时间划分）、§7.4（归因边界）
 > **实施依据**: `docs/plan.md` §8（Phase 1 现状核对与剩余研究路线）、`docs/phase1_kickoff.md`（登记事项与开放问题）
 > **起点证据**: 本文件 §1（2026-11-24 复核；库内行情截止 2026-09-29；全量测试基线见 §1.1）
@@ -15,17 +15,17 @@
 
 | 项目 | 实测值 | 证据 |
 | :--- | :--- | :--- |
-| 全量测试 | **672/672 通过**（67.6s，2026-11-25；新增研究价格 9 例） | `uv run pytest tests/ -q`（2026-11-24 基线 663/663；2026-09-29 首跑曾因真实库被外部进程锁定出现 3 个 AppTest 失败，复跑全绿） |
+| 全量测试 | **713/713 通过**（117.5s，2026-11-25；M2 新增因子 8 + 预处理 11 + 注册校验 6） | `uv run pytest tests/ -q`（2026-11-24 基线 663/663；2026-09-29 首跑曾因真实库被外部进程锁定出现 3 个 AppTest 失败，复跑全绿） |
 | 数据库 | schema **v8**；19 ETFs / 34,282 行 / 2019-01-02→**2026-09-29** | DuckDB 只读查询（本会话） |
 | 交易类事实 | 0 账户 / 0 建议 / 0 实验（研究状态） | 同上 |
 | 权益事件 | 库内 **13 条，全部 `verified=TRUE, inferred=FALSE`**（12 条原事件 + 510500 补登记）；11 条官方拆分/合并比例、1 条分红 0.35 元/份（512690 2021-12-31）、510500 拆分 1.14542 | P1-M1-01/M1-02；`data/backups/equity_apply_report.json` |
-| 因子注册表 | `factors: {}`（**空**）；仅有 `diagnostic_indicators` D01–D12（用途=diagnostic，不参与 IC） | `config/factor_registry.yaml` |
-| CI 校验 | `pyproject` 声明 `factor-check = scripts.validate_registry:main`，**脚本不存在**（悬空引用） | 本会话核对 |
-| 回测风控 | `custom_loop.py` **无 ATR/止损**（grep 无匹配）；daily 路径经 `rebalance_run` 使用 `strategy_states` 状态化 ATR | `src/backtest/custom_loop.py`、`src/orchestration/rebalance_run.py:102-105` |
+| 因子注册表 | `factors:` **F1 12-1 动量 + F2 20 日低波**（status=evaluating；M3 评估）；`diagnostic_indicators` D01–D12 独立（不参与 IC） | `config/factor_registry.yaml` |
+| CI 校验 | `uv run factor-check` 可运行：注册表↔代码双向一致 + 冒烟调用（2 因子） | `factor_engineering.registry_check` + `scripts/validate_registry.py` |
+| 回测风控 | `custom_loop.py` 已可选接入 `stateful_atr`（默认关；与 daily 同源 `update_position_states`）；daily 路径经 `rebalance_run` 使用同一函数 | P1-M1-04 |
 | 账本能力 | `accounting.py` 已支持 `dividend_accrual / dividend_payment / share_change`（拆分/折算按份额调整、成本不变） | `src/data_pipeline/accounting.py:21-23,46-48` |
 | 实验表 | `experiments` 含 experiment_id/kind/code_version/data_version/pool_version/config_json/cost_scenario/purpose/result_location/status/conclusion/mode/started_at/finished_at/error | `duckdb_manager.py:268-286` |
 | 环境 | Python 3.14.3；duckdb 1.5.4；akshare 1.18.64；streamlit 1.59.2；plotly 6.9.0 | 本会话核对 |
-| 工作区 | HEAD `d6bfbb9 phase 1.1 done`；仅 `docs/user_guide.md` 有未提交编辑（不得丢弃） | `git status` / `git log` |
+| 工作区 | HEAD `5a69f20 phase 1.1 done`（M1-01/02 已提交）；M1-03/04/05 代码与文档未提交（不得丢弃） | `git status` / `git log` |
 
 ### 1.2 可复用能力（不重复开发）
 
@@ -49,11 +49,11 @@
 | :--- | :--- | :--- |
 | 权益事件核验 | ✅ 已完成并应用（13/13；官方公告/交易所份额/基金 PDF 证据；库内 13 verified） | P1-M1-01/M1-02 |
 | 一致研究价格序列 | ETF 为 Sina 不复权价；拆分/分红污染未消除；无版本化研究价格 | P1-M1-02 |
-| 权益事件入账 | 账本支持事件类型，但无"登记表→事件"的受控生成/核对流程 | P1-M1-03 |
-| A 回测风控对齐 | 回测无状态化 ATR；与 daily 行为不一致，消融前必须对齐 | P1-M1-04 |
-| 因子注册段 | `factors:` 为空；无经济假设/预测期限/适用截面定义 | P1-M2-01/02 |
-| CI 校验脚本 | `scripts/validate_registry.py` 缺失；`factor-check` 悬空 | P1-M2-03 |
-| 预处理 | 无截面 rank/去极值/缺失策略的正式实现（诊断指标不是预测因子） | P1-M2-04 |
+| 权益事件入账 | ✅ 已完成（规划/应用/演练；真实账户需 `--allow-real`）；拆分/合并→`share_change`，分红→应收+到账 | P1-M1-03 |
+| A 回测风控对齐 | ✅ 已完成（M1-04；同源纯函数、T+1 执行、可开关；偏差 0.043% 保持） | P1-M1-04 |
+| 因子注册段 | ✅ 已完成（F1/F2 完整定义；status=evaluating；M3 评估） | P1-M2-01/02 |
+| CI 校验脚本 | ✅ 已完成（`factor-check` 双向一致 + 冒烟调用） | P1-M2-03 |
+| 预处理 | ✅ 已完成（截面百分位 rank；缺失不填充；MAD 未启用） | P1-M2-04 |
 | RankIC/ICIR/分组 | 无评估器；无重叠标签稳健性处理 | P1-M3-01 |
 | 因子评估记录 | 无因子评估实验（0 实验）；无统一的评估 JSON 报告格式 | P1-M3-02 |
 | 同口径对照/消融 | B0/B1/A 已有基础但未做 Phase 1 研究对照；无模块消融 | P1-M4 |
@@ -138,7 +138,7 @@
 - [x] **P1-M0-03 本任务文件生成**：批次 P1-M0–M6 + 评估契约（§6）+ 验收（§7）。用户已确认启动 Phase 1。
 - [x] **P1-M0-04 研究口径预注册**：§6 的决策时点、标签、RankIC/ICIR、分组、对照与成本口径在**查看任何评估结果前**固定（后续修改 → 新实验并披露）。
 
-### P1-M1 — P1-R1：权益/数据前置与 A 路径回测一致性（[~] 进行中）
+### P1-M1 — P1-R1：权益/数据前置与 A 路径回测一致性（✅ 完成 2026-11-25）
 
 > 目标：让"研究价格"和"回测风控"可信，这是所有因子与对照结论的前提。禁止用未核验事件调整价格，禁止用全量 `fetch-data` 绕过拆分阻断。
 
@@ -183,46 +183,56 @@
   - **测试**：`tests/test_research_prices.py` 9 例（拆分/合并/分红/同日组合/未核验跳变/版本敏感性/事件解析手工期望值）；全量 **672/672**。
   - 口径：`tr_index` 为总收益研究序列，**不是可成交价格**；组合回测/账本仍用原始价；分红只进入 `tr_index`，不改变 `adj_*`。
 
-- [ ] **P1-M1-03 权益事件入账（模拟账户验证；真实账户需用户启用）**
-  - 目标：建立"已核验事件 → 账户事件（`share_change` / `dividend_accrual` / `dividend_payment`）"的受控生成与核对流程；真实账户写入仍需用户明确启用。
-  - 依赖：M1-01；`accounting.py` 既有事件类型。
-  - 产出：服务/脚本（幂等，确定性 event_id）+ 测试（拆分按比例、成本不变；分红应收/到账；半笔回滚）。
-  - 验收：同一事件重复导入 0 新增；不产生虚假成交；不自动启用真实账户；账户回放与价权一致。
-  - 证据：测试 + 模拟账户副本演练（不触碰真实账本）。
+- [x] **P1-M1-03 权益事件入账（模拟账户验证；真实账户需用户启用）**（2026-11-25 完成）
+  - 产出：`src/data_pipeline/equity_accounting.py`（规划 + 受控应用）、`scripts/apply_equity_to_account.py`（默认 dry-run；真实账户需 `--allow-real`）、`scripts/rehearsal_m1_3.py`。
+  - 规则：
+    - 拆分/合并 → `share_change`：delta = 事件日前持仓 × (ratio − 1)；批次成本不变；份额保留小数（DOUBLE）。
+    - 分红 → `dividend_accrual`（事件日 00:00，应收）+ `dividend_payment`（次一工作日 00:00，到账）；金额 = 事件日前持仓 × cash_per_share（四舍五入到分）。
+    - **权益按事件日 00:00 之前的持仓计算**（除息/折算日当天交易不享有）；只使用 `verified=TRUE` 事件。
+    - 确定性 event_id（含比例/现金）；同一事件旧版本已入账 → 拒绝静默追加（提示人工核对）；回放失败（如历史卖出在新份额下超卖）→ 事务回滚。
+  - 演练（副本 `rehearsal_m1_3.duckdb`；真实库 0 账户未动）：11 标的、13 事件 → **14 笔账户事件**（12 份额变动 + 分红应收/到账 2 笔）；持仓全部符合预期（512690 1000→2000 + 分红 700、512100 1000→365.55、516160→309.12005、512480 两次拆分→4000 等）；现金 **66,157.00** 与手工期望一致；应收 0；幂等重跑 **0 新增/14 去重**；`ok=true`。
+  - 测试：`tests/test_equity_accounting.py` 10 例（拆分/合并、成本不变、分红应收/到账、事件日买入不享有、无持仓跳过、未核验忽略、真实账户守卫、旧版本拒绝、确定性 ID、幂等）；全量 **682/682**。
+  - 证据：`data/backups/rehearsal_m1_3_report.json`、`data/backups/rehearsal_m1_3.duckdb`（副本；不触碰真实账本）。
 
-- [ ] **P1-M1-04 A 路径回测风控对齐（状态化 ATR）**
-  - 目标：`custom_loop` 接入与 daily 同源的持有期状态化 ATR（高水位/棘轮/冷却），并保持可开关（供消融）。
-  - 依赖：M1-03 的批次/份额基础（如需要）；`strategies/strategy_states.py` 纯函数。
-  - 产出：回测引擎风控接线 + 独立期望值测试（同一价格路径下与 `strategy_states.update_position_states` 触发一致；跳空按 T+1 开盘成交；止损不被 15% 防抖压制）。
-  - 验收：A 路径回测与 daily 对同一持仓/价格给出相同退出信号；关掉开关时回到原行为；既有 510300 偏差验收保持 <1%。
-  - 证据：测试 + 消融开关的对照回测记录。
+- [x] **P1-M1-04 A 路径回测风控对齐（状态化 ATR）**（2026-11-25 完成）
+  - 实现：`CustomLoopBacktest` 新增 `stateful_atr`（默认 **False**，既有买入持有验收不变）、`risk_manager`、`cooldown_days`；`run_custom_backtest` 从 `settings.risk_management` 构造 `RiskManager`；`_Lot` 记录 `open_date` 供持有期高水位。
+  - 时序：T 日收盘调用 `strategy_states.update_position_states`（数据 ≤T；持有期高水位/棘轮/ATR）；触发后 **T+1 开盘卖出**；卖出当日禁止回补；冷却期禁买；锁定份额顺延；关掉开关回到原行为。
+  - 对齐：与 daily 使用同一纯函数；测试逐步回放纯函数，`stop_price/high_water/atr` 与引擎记录一致（`match=true`）。
+  - 真实演练（510300，settings 默认 ATR14/2.0）：关闭年化 **5.21%** vs 基准 5.25%（偏差 **0.043%** <1%）；开启首个止损 **2019-03-08**（close 3.661 ≤ stop 3.680，high 3.835，ATR 0.0823），T+1 卖出；开启年化 2.57% 仅为机制演示（非 A 策略结论）。
+  - 测试：`tests/test_stateful_atr_backtest.py` **5 例**（T+1 执行、同日禁回补、冷却后重入、纯函数对齐、开关关闭保持）；`test_custom_loop.py` 29 例全绿；全量 **687/687**。
+  - 证据：`data/backups/rehearsal_m1_4_report.json`；`uv run backtest` 偏差 0.043%/0.031% + T+0/T+1 交收差一天。
 
-- [ ] **P1-M1-05 口径、限制与文档同步**
-  - 目标：更新 `CALIBER_NOTE`/README/HANDOFF：研究价格版本、事件核验状态、回测风控口径；登记仍未解决项。
-  - 验收：文档与实际一致；不声称"权益处理已完全正确"（仅限已核验事件）。
+- [x] **P1-M1-05 口径、限制与文档同步**（2026-11-25 完成）
+  - `CALIBER_NOTE`：执行/估值用不复权原始价；本引擎不注入分红/份额事件；研究总收益序列 `rp:v1`（`research_prices`）；权益入账（`equity_accounting`）。
+  - README：状态更新（Phase 1.1 完成 / Phase 1 M1 完成，M2 待启动）、测试 688、13 条 verified 事件、Phase 1 研究命令（研究价格/入账/ATR 对照）、安全边界与口径。
+  - HANDOFF/PROJECT_MEMORY：M1 收官快照、研究价格/ATR/入账口径、已知限制与下一步。
+  - **登记脚本加固**：`register_equity_events.py --apply` 不再覆盖 `verified=TRUE` 的事件（verified 保护 + 测试），避免旧推断值回滚官方比例/分红。
+  - **未解决项登记**：`custom_loop` 仍不注入分红/份额事件（研究价格与账本分离；完整权益回测归 P1-R4/后续）；I-02/I-03 保持；真实账户启用 Gate 未触发。
+  - 证据：README/HANDOFF/PROJECT_MEMORY 更新；`tests/test_equity_events.py` 新增守卫 1 例；全量 **688/688**。
 
-### P1-M2 — P1-R2：少量候选因子、定义注册与预处理（[ ]）
+### P1-M2 — P1-R2：少量候选因子、定义注册与预处理（✅ 完成 2026-11-25）
 
-- [ ] **P1-M2-01 F1/F2 因子实现（收益预测口径）**
-  - F1：12-1 动量（复用 `calc_momentum_12_1`；lookback=252、skip=21，端点比值）。
-  - F2：20 日实现波动率（`std(ln(P_t/P_{t-1}), 20)`，ddof=1），方向=反向。
-  - 依赖：M1-02 研究价格。
-  - 验收：手工期望值测试；缺失/短历史 → 空值（不外推）；因子平稳（比值/波动率，不用原始价格）。
+- [x] **P1-M2-01 F1/F2 因子实现（收益预测口径）**
+  - `src/factor_engineering/factors.py`：`momentum_12_1`（F1，lookback=252/skip=21 精确端点比值）+ `low_vol_20`（F2，20 日对数收益样本标准差 ddof=1，原始值；方向=反向）。
+  - 输入统一为总收益研究序列 `tr_index`（rp:v1），非原始价；缺失/短历史 → null；`@factor_entry` 标记供 factor-check 双向校验。
+  - 测试：`tests/test_factors.py` 8 例（端点公式、与 technical 一致、短历史全空、标记、空输入）。
 
-- [ ] **P1-M2-02 `config/factor_registry.yaml` 的 `factors:` 段**
-  - 每条含：id/name/version/经济假设/formula/inputs/units/window/availability/missing_policy/preprocessing/预测期限/适用截面/code_path/status/added_phase/change_log。
-  - 验收：字段完整；与实现一致；`diagnostic_indicators` 不被混入。
+- [x] **P1-M2-02 `config/factor_registry.yaml` 的 `factors:` 段**
+  - F1/F2 完整字段（经济假设/formula/inputs/units/window/availability/missing_policy/preprocessing/horizon/applicable_universe/code_path/status/added_phase/params/evaluation=null/change_log）。
+  - metadata：total 2 / evaluating 2；index 量价 [F1,F2]；与 `diagnostic_indicators` 分离（旧断言更新为"仅 F1/F2、无 D 段混入"）。
 
-- [ ] **P1-M2-03 `scripts/validate_registry.py`（factor-check 接线）**
-  - 目标：双向一致性（注册→可导入可调用；`factor_engineering/` 的因子函数→已注册）、必填字段校验、重复 ID 校验；纳入 `uv run factor-check`。
-  - 验收：正例通过；故意破坏（改错 code_path/漏字段/未注册函数）均失败；不修改数据。
+- [x] **P1-M2-03 `scripts/validate_registry.py`（factor-check 接线）**
+  - 核心 `src/factor_engineering/registry_check.py`（可导入；脚本为薄包装）；`pyproject` 入口改为 `factor_engineering.registry_check:main`。
+  - 校验：必填字段/枚举、metadata 计数、index 双向一致、code_path 可导入可调用、`__factor_id__` 匹配、注册↔实现双向覆盖、重复 code_path、冒烟调用 320 点。
+  - `uv run factor-check` → `factor-check OK: 2 个因子 (F1, F2)`；破坏性测试 5 例（缺字段/坏路径/计数/重复路径/未注册函数）。
 
-- [ ] **P1-M2-04 预处理器（仅所需范围）**
-  - 截面百分位 rank（缺失不填充）；可选 MAD 去极值仅在有需要时启用并登记理由；不建完整因子平台。
-  - 验收：并列值规则明确；全缺失截面 → 空结果；手工期望值测试。
+- [x] **P1-M2-04 预处理器（仅所需范围）**
+  - `src/factor_engineering/preprocessor.py::cross_sectional_rank`：按日截面百分位 rank（0–1；并列平均秩；缺失不参与不填充；n<2 → null；反向=1−rank；重复 (date,symbol) 拒绝）。
+  - 不做行业/市值中性化；MAD/Z-Score 未启用（rank 已稳健）。
+  - 测试：`tests/test_preprocessor.py` 11 例（升序/并列/缺失/单标的/全缺失/反向/多日期/校验）。
 
-- [ ] **P1-M2-05 注册与预处理回归**
-  - 全量测试 + ruff；`factor-check` 通过；新增测试独立期望值。
+- [x] **P1-M2-05 注册与预处理回归**
+  - `uv run factor-check` 通过；全量 **713/713**；新增文件 ruff 全绿。
 
 ### P1-M3 — P1-R3：RankIC/ICIR 与小截面分组（[ ]）
 
@@ -335,8 +345,8 @@
 
 ## 7. 验收标准（spec §8.3）
 
-- [ ] **P1-R1**：✅ 13/13 权益事件核验并应用（官方比例/分红/来源明确）；✅ 研究价格可重建且版本化（`rp:v1:84b73c560c57`，0 未核验跳变）；[ ] 权益入账幂等（模拟验证）；[ ] A 回测与 daily 状态化 ATR 同源、可开关；[ ] 既有回测偏差验收保持。
-- [ ] **P1-R2**：F1/F2 定义完整（经济假设/公式/单位/窗口/缺失/预处理/期限/截面/入口）；`factor-check` 双向一致；预处理手工测试。
+- [x] **P1-R1**：✅ 13/13 权益事件核验并应用；✅ 研究价格 `rp:v1:84b73c560c57`（0 未核验跳变）；✅ 权益入账幂等（模拟 14 笔、真实账户守卫）；✅ A 回测接入状态化 ATR（与 daily 同源、可开关、T+1 执行）；✅ 既有回测偏差 0.043%/0.031% 保持。（M1-05 文档同步完成；真实账户启用仍需用户 Gate）
+- [x] **P1-R2**：✅ F1/F2 定义完整（经济假设/公式/单位/窗口/缺失/预处理/期限/截面/入口）；✅ `factor-check` 双向一致（含冒烟调用）；✅ 截面 rank 预处理手工测试（25 例）。
 - [ ] **P1-R3**：RankIC/ICIR/分组按预注册口径实现；手工样本核对；只使用成熟标签；不可评估有原因；实验可复现。
 - [ ] **P1-R4**：B0/B1/A 与 F1/F2 同口径对照；3 项消融独立记录；执行基础一致；失败披露。
 - [ ] **P1-R5**：开发/验证/测试用途清楚；测试集一次性；参数邻域 ±20%；成本压力；净收益+风险+换手+费用并列；结论可为无效/不足。
@@ -360,3 +370,7 @@
 | :--- | :--- |
 | 2026-11-24 | 初始版本（Phase 1 启动）：P1-M0 完成（起点核对 + 三项决策：I-02 保持 3.14/自研、F1 12-1 动量 + F2 20 日低波、样本 19–22/23–24/25–26；评估契约预注册）；批次 P1-M0–M6 与 P1-R1–R6 映射；**P1-M1-01 完成**：13/13 权益事件核验（官方拆分/合并比例；512690 2021-12-31 更正为 0.35 元/份分红；512100 = 2022-09-02 合并 0.36555；510500 拆分 1.14542 待补登记）；全量测试 663/663。 |
 | 2026-11-25 | **P1-M1-02 完成**：13 条核验结果应用真实库（DuckDB 原生备份 → 副本演练 → 应用；13 verified、counts 稳定、critical 0、幂等指纹一致；510500 补登记）；`research_prices.py` + 物化脚本产出 `rp:v1:84b73c560c57`（19 标的、13 事件、0 未核验跳变；`tr_index` 总收益、`adj_*` 拆分复权）；新增 9 例手工期望值测试 → 全量 **672/672**。 |
+| 2026-11-25 | **P1-M1-03 完成**：`equity_accounting.py`（拆分/合并→`share_change`、分红→应收+到账；事件日前持仓；确定性 ID；旧版本拒绝；真实账户 `--allow-real` 守卫）；副本演练 11 标的/13 事件→14 笔账户事件，持仓/现金 66,157.00/应收 0 全部符合；幂等 0 新增/14 去重；真实库 0 账户未动；新增 10 例测试 → 全量 **682/682**。 |
+| 2026-11-25 | **P1-M1-04 完成**：`custom_loop` 可选 `stateful_atr`（默认关）接入与 daily 同源的 `update_position_states`（持有期高水位/棘轮/ATR）；T 日收盘触发→T+1 开盘卖出，当日禁回补、冷却期禁买；`run_custom_backtest` 从 settings 构造 RiskManager；真实 510300 关闭偏差 0.043%（保持），开启首个止损 2019-03-08 且独立回放 `match=true`；新增 5 例测试 → 全量 **687/687**。 |
+| 2026-11-25 | **P1-M1-05 完成 / P1-M1 收官**：CALIBER_NOTE 与 README（状态、688 测试、13 verified、Phase 1 命令、安全边界）同步；HANDOFF/PROJECT_MEMORY M1 快照；`register_equity_events.py --apply` 增加 **verified 保护**（不覆盖官方比例/分红）+ 1 例测试；登记未解决项（回测不注入事件、I-02/I-03、真实 Gate）。全量 **688/688**。 |
+| 2026-11-25 | **P1-M2 完成**：`factors.py`（F1 12-1 动量 + F2 20 日低波，基于 `tr_index`；`@factor_entry`）+ `preprocessor.py`（截面百分位 rank，缺失不填充、n<2 不可评估）+ `registry_check.py`/`scripts/validate_registry.py`（双向一致 + 冒烟；`uv run factor-check` OK）；`factor_registry.yaml` F1/F2（evaluating）+ metadata/index；`pyproject` factor-check 入口修正；测试 25 例 → 全量 **713/713**。 |

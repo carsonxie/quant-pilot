@@ -156,6 +156,31 @@ class TestRegistrationScript:
         assert not any(sym == "159915" for sym, _ in found)
         db.close()
 
+    def test_register_does_not_overwrite_verified(self, tmp_path):
+        """已核验事件受保护: 推断值登记不会覆盖官方比例 (P1-M1-05)."""
+        from register_equity_events import register
+
+        db = DuckDBManager(str(tmp_path / "verified_guard.duckdb"))
+        db.init_database()
+        db.upsert_equity_events(pl.DataFrame([{
+            "symbol": "512010", "event_date": date(2021, 6, 28),
+            "event_type": "split_official", "ratio": 4.0,
+            "ratio_semantics": "price_factor",
+            "source": "official_announcement",
+            "inferred": False, "verified": True,
+            "method": '{"official_ratio": 4.0}', "note": "official",
+        }]))
+        n = register(db, [{
+            "symbol": "512010", "event_date": date(2021, 6, 28),
+            "ratio": 3.835, "note": "旧推断值",
+        }], check_after_apply=False)
+        assert n == 0
+        row = db.get_equity_events().row(0, named=True)
+        assert row["ratio"] == 4.0
+        assert row["verified"] is True
+        assert row["event_type"] == "split_official"
+        db.close()
+
     def test_register_rolls_back_on_residual_critical(self, tmp_path):
         """登记复核失败 → 回滚 (同一标的残余 critical 不落库).
 

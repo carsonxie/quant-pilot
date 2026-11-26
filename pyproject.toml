@@ -69,7 +69,7 @@ daily = "orchestration.daily_pipeline:main"
 backtest = "backtest.custom_loop:main"
 account-import = "data_pipeline.accounting:main"
 baseline = "backtest.baseline_runner:main"
-factor-check = "scripts.validate_registry:main"
+factor-check = "factor_engineering.registry_check:main"
 
 [tool.ruff]
 target-version = "py310"

@@ -42,8 +42,10 @@ from data_pipeline.processors.validator import validate_ohlcv  # noqa: E402
 
 logger = logging.getLogger("register_equity_events")
 
-# 已核验清单 (2026-09-18 从库内跳变核对; 比例=raw prev_close/curr_close, 推断值待官方核验)
-# 排除项 (未登记, 维持人工核验): 512690 2021-12-31 (−27%), 510500 2022-08-29 (−13%)
+# 历史推断清单 (2026-09-18 从库内跳变核对; 仅用于首次登记/补齐未核验事件)
+# - 已核验事件受 register() 保护, 不会被本清单的推断值覆盖 (P1-M1-05);
+# - 官方比例/分红已通过 scripts/apply_equity_verification.py 应用 (P1-M1-02);
+# - 排除项 (未登记, 维持人工核验): 512690 2021-12-31 (−27%), 510500 2022-08-29 (−13%)
 CURATED_EVENTS: list[dict] = [
     {"symbol": "159928", "event_date": date(2021, 6, 25), "ratio": 3.918,
      "note": "消费ETF 份额折算 (推断值待核验)"},
@@ -117,7 +119,32 @@ def register(
     events: list[dict],
     check_after_apply: bool = True,
 ) -> int:
-    """登记事件并复核 (不可用则回滚). Returns: 登记行数."""
+    """登记事件并复核 (不可用则回滚). Returns: 登记行数.
+
+    已核验事件 (`verified=TRUE`) 受保护: 本函数不会用推断值覆盖官方比例/分红;
+    对已核验键的登记请求会被跳过 (仅记录日志)。
+    """
+    existing = db.get_equity_events()
+    verified_keys = {
+        (str(row["symbol"]), row["event_date"])
+        for row in existing.iter_rows(named=True)
+        if row.get("verified")
+    } if not existing.is_empty() else set()
+    protected = [
+        event for event in events
+        if (str(event["symbol"]), event["event_date"]) in verified_keys
+    ]
+    if protected:
+        logger.info(
+            "登记保护: 跳过 %d 条已核验事件 (不覆盖官方比例/分红)", len(protected),
+        )
+    events = [
+        event for event in events
+        if (str(event["symbol"]), event["event_date"]) not in verified_keys
+    ]
+    if not events:
+        return 0
+
     payload = pl.DataFrame([
         {
             "symbol": e["symbol"], "event_date": e["event_date"],

@@ -119,10 +119,17 @@ class TestRegistryConsistency:
             module = importlib.import_module(module_name)
             assert callable(getattr(module, func_name)), key
 
-    def test_factors_section_untouched(self):
+    def test_factors_section_separated_from_diagnostics(self):
         registry = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8"))
-        assert registry["factors"] == {}
-        assert "2026-09-28" in registry["metadata"]["last_updated"]
+        factors = registry["factors"]
+        indicators = registry["diagnostic_indicators"]
+        # P1 收益预测因子只含 F1/F2; 不混入 D01–D12 诊断指标
+        assert set(factors) == {"F1", "F2"}
+        assert not set(factors) & set(indicators)
+        for entry in factors.values():
+            assert entry["added_phase"] == "P1"
+            assert entry["status"] in {"evaluating", "active", "deprecated"}
+        assert "2026-11-25" in registry["metadata"]["last_updated"]
 
 
 class TestScoringEngine:
