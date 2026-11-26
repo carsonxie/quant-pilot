@@ -16,10 +16,10 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
-from typing import Generator, Optional
 
 import duckdb
 import polars as pl
@@ -513,7 +513,7 @@ class DuckDBManager:
             db_path: .duckdb 文件路径 (相对或绝对)
         """
         self.db_path = Path(db_path)
-        self._conn: Optional[duckdb.DuckDBPyConnection] = None
+        self._conn: duckdb.DuckDBPyConnection | None = None
 
     # ------------------------------------------------------------------
     # 连接管理
@@ -857,9 +857,9 @@ class DuckDBManager:
 
     def get_ohlcv(
         self,
-        symbols: Optional[list[str]] = None,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        symbols: list[str] | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
     ) -> pl.DataFrame:
         """查询日线 OHLCV 数据.
 
@@ -967,7 +967,7 @@ class DuckDBManager:
 
     def get_latest_signals(
         self,
-        before_date: Optional[str] = None,
+        before_date: str | None = None,
     ) -> pl.DataFrame:
         """查询最近一个信号日的全部信号.
 
@@ -1006,7 +1006,7 @@ class DuckDBManager:
 
     def get_etf_metadata(
         self,
-        symbols: Optional[list[str]] = None,
+        symbols: list[str] | None = None,
     ) -> pl.DataFrame:
         """查询 ETF 元数据."""
         if symbols:
@@ -2381,7 +2381,7 @@ class DuckDBManager:
         ).fetchone()
         return result[0] > 0 if result else False
 
-    def get_date_range(self) -> tuple[Optional[str], Optional[str]]:
+    def get_date_range(self) -> tuple[str | None, str | None]:
         """获取 ohlcv_daily 表的日期范围."""
         if not self.table_exists("ohlcv_daily"):
             return None, None

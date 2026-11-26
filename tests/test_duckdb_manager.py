@@ -3,7 +3,6 @@
 验证: 表创建、OHLCV 幂等写入、UPSERT 更新、元数据读写、查询接口.
 """
 
-import os
 from datetime import date, timedelta
 
 import numpy as np

@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from typing import Optional
 
 import polars as pl
 
@@ -40,10 +39,10 @@ class MacroScore:
     position_cap: float      # 仓位上限 0.0-1.0
 
     # 诊断信息
-    ma_short: Optional[float] = None   # 短期均线
-    ma_long: Optional[float] = None    # 长期均线
-    latest_close: Optional[float] = None
-    breadth_pct: Optional[float] = None  # 站上 MA20 的比例
+    ma_short: float | None = None   # 短期均线
+    ma_long: float | None = None    # 长期均线
+    latest_close: float | None = None
+    breadth_pct: float | None = None  # 站上 MA20 的比例
     regime: str = "unknown"  # bull / bear / ranging
 
     def is_plunge(self, prev_score: float, threshold: float = 30.0) -> bool:
@@ -202,7 +201,7 @@ class MacroTiming:
             return 50.0
         return pct * 100.0  # 0.0-1.0 → 0-100
 
-    def _calc_breadth_pct(self, universe_df: pl.DataFrame) -> Optional[float]:
+    def _calc_breadth_pct(self, universe_df: pl.DataFrame) -> float | None:
         """计算 ETF 代理宽度: 站上 MA20 的标的比例 (分母 = 标的池, spec §5.2)."""
         if universe_df.is_empty():
             return None
@@ -273,7 +272,7 @@ class MacroTiming:
 
     def _diagnose(
         self, df: pl.DataFrame,
-    ) -> tuple[str, Optional[float], Optional[float], Optional[float]]:
+    ) -> tuple[str, float | None, float | None, float | None]:
         """判断趋势状态 (牛市/熊市/震荡, 基于基准 510300)."""
         if df.is_empty() or "close" not in df.columns:
             return "unknown", None, None, None
@@ -302,7 +301,7 @@ class MacroTiming:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _rolling_mean_val(series: pl.Series, window: int) -> Optional[float]:
+    def _rolling_mean_val(series: pl.Series, window: int) -> float | None:
         """计算滚动均值, 返回最后一个有效标量值."""
         if len(series) < window:
             return None
@@ -313,7 +312,7 @@ class MacroTiming:
         return float(valid.tail(1)[0])
 
     @staticmethod
-    def _rolling_mean_series(series: pl.Series, window: int) -> Optional[list[float]]:
+    def _rolling_mean_series(series: pl.Series, window: int) -> list[float] | None:
         """返回完整的滚动均值序列 (列表)."""
         if len(series) < window:
             return None

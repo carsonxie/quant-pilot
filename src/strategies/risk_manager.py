@@ -19,8 +19,7 @@ Usage:
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
 import numpy as np
 import polars as pl
@@ -142,7 +141,7 @@ class RiskManager:
         current_score: float,
         prev_score: float,
         position_cap: float,
-        symbols: Optional[list[str]] = None,
+        symbols: list[str] | None = None,
     ) -> RiskReport:
         """执行风控评估.
 
@@ -202,7 +201,7 @@ class RiskManager:
         self,
         ohlcv_df: pl.DataFrame,
         symbol: str,
-    ) -> Optional[StopLevel]:
+    ) -> StopLevel | None:
         """计算单只标的的移动止损线.
 
         研究近似 (C06): trailing_high 取近 2×ATR 周期窗口的收盘价最高值,
@@ -313,7 +312,7 @@ class RiskManager:
     # ATR 计算 (Wilder 平滑法)
     # ------------------------------------------------------------------
 
-    def _calc_atr(self, sym_df: pl.DataFrame) -> Optional[float]:
+    def _calc_atr(self, sym_df: pl.DataFrame) -> float | None:
         """计算 Average True Range (Wilder 平滑, 取序列末值)."""
         series = self.calc_atr_series(sym_df)
         if series is None:
@@ -327,7 +326,7 @@ class RiskManager:
     @staticmethod
     def enforce_stop_ratchet(
         current_stop: float,
-        prev_stop: Optional[float],
+        prev_stop: float | None,
     ) -> float:
         """确保止损线只上移不下移.
 

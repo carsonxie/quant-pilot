@@ -30,7 +30,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 import polars as pl
 
@@ -88,12 +88,12 @@ class PipelineResult:
     mode: str = "research"                   # 运行模式 (spec §10.1: research/paper/real)
     strategy_version: str = "unversioned"    # 策略版本 (settings.project.strategy_version)
     macro_scope: str = "a_share"             # 宏观信号作用域 (a_share | all_composite)
-    macro_score: Optional[MacroScore] = None
+    macro_score: MacroScore | None = None
     prev_macro_score: float = 50.0
     passed_symbols: list[str] = field(default_factory=list)
     universe_unknown: dict[str, list[str]] = field(default_factory=dict)
-    portfolio: Optional[portfolio_optimizer.PortfolioResult] = None
-    risk_report: Optional[risk_manager.RiskReport] = None
+    portfolio: portfolio_optimizer.PortfolioResult | None = None
+    risk_report: risk_manager.RiskReport | None = None
     signals: list[Signal] = field(default_factory=list)
     rebalance: RebalanceRun | None = None  # 调仓规划结果 (M4; 无账户=None)
     step_timings: dict[str, float] = field(default_factory=dict)
@@ -171,8 +171,8 @@ class PipelineResult:
 def run_daily_pipeline(
     settings: dict,
     db_path: str,
-    fetcher: Optional[AkshareFetcher] = None,
-    end_date: Optional[str] = None,
+    fetcher: AkshareFetcher | None = None,
+    end_date: str | None = None,
 ) -> PipelineResult:
     """执行每日盘后全流程.
 
@@ -387,8 +387,8 @@ def _step_update_data(
     settings: dict,
     symbols: list[str],
     universe_etfs: list[dict],
-    fetcher: Optional[AkshareFetcher],
-    end_date: Optional[str],
+    fetcher: AkshareFetcher | None,
+    end_date: str | None,
 ) -> int:
     """增量拉取 + 质检 + 幂等入库. 返回写入行数."""
     if fetcher is None:

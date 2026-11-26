@@ -13,7 +13,6 @@ import logging
 import random
 import time
 from abc import ABC, abstractmethod
-from typing import Optional
 
 import akshare as ak
 import polars as pl
@@ -328,7 +327,7 @@ class AkshareFetcher(BaseFetcher):
         Raises:
             RuntimeError: 所有重试均失败
         """
-        last_error: Optional[Exception] = None
+        last_error: Exception | None = None
 
         for attempt in range(1, self.max_retries + 1):
             try:

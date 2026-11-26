@@ -25,8 +25,7 @@ Usage:
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
 import polars as pl
 
@@ -71,7 +70,7 @@ class DataQualityError(Exception):
 def validate_ohlcv(
     df: pl.DataFrame,
     critical_only: bool = False,
-    historical_stats: Optional[dict] = None,
+    historical_stats: dict | None = None,
     price_limits: dict[str, float] | None = None,
     default_price_limit: float = DEFAULT_DAILY_LIMIT,
     price_limit_buffer: float = DEFAULT_LIMIT_BUFFER,
@@ -511,6 +510,7 @@ def main() -> None:
     from pathlib import Path
 
     import yaml
+
     from data_pipeline.duckdb_manager import DuckDBManager
 
     logging.basicConfig(

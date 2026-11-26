@@ -21,8 +21,7 @@ Usage:
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
 import numpy as np
 import polars as pl
@@ -59,8 +58,8 @@ class PortfolioResult:
     max_position_weight: float = 0.30
     num_symbols_input: int = 0
     num_symbols_output: int = 0
-    min_annual_vol: Optional[float] = None
-    max_annual_vol: Optional[float] = None
+    min_annual_vol: float | None = None
+    max_annual_vol: float | None = None
 
     def summary(self) -> str:
         """人类可读摘要, 用于日志和推送通知."""
@@ -232,7 +231,7 @@ class PortfolioOptimizer:
         ohlcv_df: pl.DataFrame,
         symbol: str,
         trading_days: int = 252,
-    ) -> Optional[float]:
+    ) -> float | None:
         """计算单只标的的年化波动率.
 
         使用对数收益率 (CLAUDE.md §5.2), 基于过去 vol_lookback 个交易日.

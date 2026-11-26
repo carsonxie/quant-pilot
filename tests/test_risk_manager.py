@@ -12,10 +12,8 @@ import pytest
 from strategies.risk_manager import (
     RiskManager,
     RiskReport,
-    StopLevel,
     from_settings,
 )
-
 
 # ------------------------------------------------------------------
 # 辅助: 生成合成 OHLCV
