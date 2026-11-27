@@ -5,7 +5,7 @@
 > **第一次使用？请先读 [`docs/user_guide.md`](docs/user_guide.md)** —— 从安装、配置、添加 ETF、
 > 录入交易到读懂输出的完整手册。
 
-> **状态**: Phase 0.5 与 Phase 1.1 已完成；**Phase 1 研究进行中**（P1-M1/M2 已完成；M3 RankIC/ICIR 待启动）。
+> **状态**: Phase 0.5 与 Phase 1.1 已完成；**Phase 1 研究进行中**（P1-M1/M2/M3 已完成；M4 对照与消融待启动）。
 > **仅为研究与模拟用途** —— 未接入真实账户、不构成投资建议；阶段完成 ≠ 允许实盘，
 > 真实账户启用需另行评估（见文末"安全边界"）。
 
@@ -33,7 +33,7 @@ uv run daily
 | `uv run baseline --strategy B0\|B1` | B0/B1 基准模拟（研究示例配置; `--write-account` 落库模拟账户） |
 | `uv run account-import ...` | 账户事件录入（真实成交/出入金唯一通道） |
 | `uv run streamlit run dashboard/app.py` | 面板：账户与信号（只读）＋ **单标的诊断**（Phase 1.1；刷新/观察名单经受控写入口） |
-| `uv run pytest tests/ -q` | 全量测试（713） |
+| `uv run pytest tests/ -q` | 全量测试（729） |
 
 ## 账户事件录入（Phase 0.5）
 
@@ -74,10 +74,12 @@ uv run baseline --strategy B0 --write-account                        # 同时把
 - 只有日线数据时，现金流时点按"日终估值点"近似并随报告标注，不把未知时点当作精确 TWR
 - 面板（只读连接）提供：实际 vs 目标、待处理建议与反馈、B0/B1/A 净值对照（各账户独立，不相加）
 
-## Phase 1 研究基础设施（P1-M1/M2，2026-11-25）
+## Phase 1 研究基础设施（P1-M1/M2/M3，2026-11-25）
 
 - **因子注册（P1-M2）**：F1 12-1 动量 + F2 20 日低波（`config/factor_registry.yaml`，status=evaluating）；
   `uv run factor-check` 做注册表↔代码双向校验（含 320 点冒烟）。
+- **因子评估（P1-M3）**：`uv run python scripts/run_factor_eval.py --apply` → F1/F2 × dev/val 4 条实验
+  （RankIC/ICIR/3 组；结论证据不足、不宣称有效）；报告 `data/backtests/factor_eval/`。
 - **研究价格（总收益）**：`uv run python scripts/materialize_research_prices.py` → `data/cleaned/research_prices/`
   （版本 `rp:v1:<hash>`；`tr_index` 为总收益指数、`adj_*` 为拆分复权；**不用于成交/账本**）。
 - **权益事件入账（模拟账户）**：`uv run python scripts/apply_equity_to_account.py --account <paper>`（默认 dry-run；
@@ -104,7 +106,7 @@ uv run baseline --strategy B0 --write-account                        # 同时把
 
 ## 开发阶段与安全边界
 
-- Phase 0 / 0.5 / 1.1 已完成；**Phase 1 研究进行中**（P1-M1 数据/账本/回测前置 + P1-M2 因子注册完成；M3 RankIC/ICIR 待启动）。
+- Phase 0 / 0.5 / 1.1 已完成；**Phase 1 研究进行中**（P1-M1 数据/账本/回测前置 + P1-M2 因子注册 + P1-M3 因子评估完成；M4 对照与消融待启动）。
 - 后续：Phase 1（F1/F2 因子、RankIC/ICIR、B0/B1/A 对照）、Phase 1.5（风险/因子归因与策略治理）、Phase 2（可选 ML）、Phase 3（远期）。
 - **Gate**：工程 Gate（公式/时序/账本/错误处理）与 P05 验收已完成；**真实账户启用 Gate 未触发** ——
   需账户核对、明确配置、缺陷关闭、前瞻运行证据与用户明确启用，均不随本阶段完成自动满足。

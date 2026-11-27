@@ -11,11 +11,11 @@
 | 字段                   | 值                                                                  |
 | :--------------------- | :------------------------------------------------------------------ |
 | **项目启动日期** | 2025-07-15                                                          |
-| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 研究进行中（P1-M0 ✅；P1-M1 ✅；P1-M2 ✅；M3 待启动；2026-11-25）** |
-| **当前 Task**    | `docs/task-phase1.md`（P1-M1/M2 ✅；M3 RankIC/ICIR 待启动）；`docs/task-phase1.1.md` 保留为历史 |
+| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 研究进行中（P1-M0 ✅；P1-M1 ✅；P1-M2 ✅；P1-M3 ✅；M4 待启动；2026-11-25）** |
+| **当前 Task**    | `docs/task-phase1.md`（P1-M1/M2/M3 ✅；M4 B0/B1/A 对照与消融待启动）；`docs/task-phase1.1.md` 保留为历史 |
 | **Phase 进度**   | Phase 0 代码 T0.1~T0.10 ✅ / §8.1 收尾补项 6 组 ✅（A0-1…A0-6 全部闭合；推送失败持久化转 M2） |
 | **Gate 状态**    | 工程 Gate + P05-D1–D8 ✅（审计 §5）; **真实账户启用 Gate 未触发**（需用户明确启用, spec §8.7） |
-| **最后更新**     | 2026-11-25 (P1-M2：F1/F2 注册 + factor-check + 截面 rank；全量 713/713) |
+| **最后更新**     | 2026-11-25 (P1-M3：F1/F2 RankIC/ICIR + 分组；4 条实验；全量 729/729) |
 
 ---
 
@@ -607,6 +607,21 @@
 - **影响范围**: `src/factor_engineering/{factors,preprocessor,registry_check}.py`；`scripts/validate_registry.py`；`config/factor_registry.yaml`；`pyproject.toml`；3 个新测试文件 + `test_diagnosis.py` 更新；README/HANDOFF。
 - **后续动作**: **M3 RankIC/ICIR**（月末决策、21 日成熟标签、Spearman、ICIR 不年化、3 组小截面；评估落库 `experiments`；不碰测试集）→ M4 对照/消融
 
+### EV-041 — P1-M3：RankIC/ICIR、分组与评估落库 🟡
+
+- **日期**: 2026-11-25
+- **类型**: 研究评估 / Phase 1 批次完成
+- **描述**:
+  - **`src/factor_engineering/evaluator.py`**: 月末决策（标签 21 交易日）、Spearman（并列平均秩；零方差/样本不足 → None）、ICIR（mean/std ddof=1，**不年化**）、3 组（N≥9）、标签结束日 ≤ 段末（拒绝测试段泄漏）。
+  - **`scripts/run_factor_eval.py`**: 默认 dry-run，`--apply` 写 `experiments`；确定性实验 ID（因子/版本/段/期限/价格版本/代码哈希）；报告 `summary.json + timeseries.csv + panel.parquet`。
+  - **4 条实验（F1/F2 × dev/val）**: F1 dev IC **−0.0334** / ICIR −0.086（n=35）；F1 val **+0.1509** / 0.419（n=23）；F2 dev **+0.0048** / 0.013（n=47，分组 descending）；F2 val **+0.1418** / 0.464（n=23，ascending）。
+  - **标签截止**: dev 2022-12-29、val 2024-12-30（均 ≤ 段末；测试集未使用）；平均截面 17–19。
+  - **结论**: dev/val 符号与分组不一致 → **证据不足/不稳定**；不宣称有效、不调参。
+  - **幂等**: 重复运行 4→4；首轮工具错误（CSV 嵌套）以 failed 报告留痕，未写入 experiments。
+  - **验证**: `tests/test_factor_eval.py` 16 例；全量 **729/729**。
+- **影响范围**: `src/factor_engineering/evaluator.py`；`scripts/run_factor_eval.py`；`tests/test_factor_eval.py`；`data/backtests/factor_eval/*`；真实库 `experiments` 新增 4 条（`kind=factor_eval`）。
+- **后续动作**: **M4 B0/B1/A 对照与 3 项消融**（宏观/ATR/权重）→ M5 时间划分/参数邻域/成本压力 → M6 独立验证与验收
+
 ---
 
 ## 四、关键产出索引
@@ -713,10 +728,11 @@
     - M6 完成: 验收对照全过; 在线端到端演示（6 类样本, 证据 `m6_e2e_demo_20260929_2246.json`）; 回归 **663/663** + `rehearsal_m7` ALL_OK + `backtest` 偏差 0.043%/0.031%; 银行权益字段修复
     - 下一步（历史）: Phase 1 研究（当时未开始）；已完成 P1-M1，见第 18 项
     - 纪律: 诊断链不写账户/目标/建议/池; 未核验权益事件窗口暂停相关指标; 规则卡冻结后调参走新 rules_version; **Phase 1.1 完成 ≠ 实盘授权（真实账户启用 Gate 未触发）**
-18. **Phase 1 M1/M2 完成（2026-11-25）**
+18. **Phase 1 M1/M2/M3 完成（2026-11-25）**
     - M1: 13/13 权益事件 verified；研究价格 `rp:v1:84b73c560c57`；权益入账模拟 14 笔；A 回测状态化 ATR（510300 偏差 0.043%）
     - M2: F1 12-1 动量 + F2 20 日低波；`uv run factor-check` 双向一致 + 冒烟；截面百分位 rank 预处理
-    - 全量 **713/713**；下一步 M3（RankIC/ICIR + 小截面分组 + 评估落库）
+    - M3: F1/F2 × dev/val 4 条实验（IC/ICIR/3 组）；结论证据不足/不稳定；测试集未使用；experiments 4 条幂等（4→4）
+    - 全量 **729/729**；下一步 M4（B0/B1/A 对照 + 3 项消融：宏观/ATR/权重）
 
 ---
 

@@ -1,6 +1,6 @@
 # task-phase1.md — Phase 1 少量策略验证：任务、评估契约与验收证据
 
-> **生成**: 2026-11-24（Coding Agent） | **状态**: **Phase 1 进行中（P1-M0 ✅；P1-M1 全部 ✅；P1-M2 ✅；M3 RankIC/ICIR 待启动）**
+> **生成**: 2026-11-24（Coding Agent） | **状态**: **Phase 1 进行中（P1-M0 ✅；P1-M1 ✅；P1-M2 ✅；P1-M3 ✅；M4 B0/B1/A 对照与消融待启动）**
 > **需求依据**: `docs/spec.md` v3.1 §8.3（P1-R1–R6）、§7.1–§7.3（实验/指标/时间划分）、§7.4（归因边界）
 > **实施依据**: `docs/plan.md` §8（Phase 1 现状核对与剩余研究路线）、`docs/phase1_kickoff.md`（登记事项与开放问题）
 > **起点证据**: 本文件 §1（2026-11-24 复核；库内行情截止 2026-09-29；全量测试基线见 §1.1）
@@ -15,9 +15,9 @@
 
 | 项目 | 实测值 | 证据 |
 | :--- | :--- | :--- |
-| 全量测试 | **713/713 通过**（117.5s，2026-11-25；M2 新增因子 8 + 预处理 11 + 注册校验 6） | `uv run pytest tests/ -q`（2026-11-24 基线 663/663；2026-09-29 首跑曾因真实库被外部进程锁定出现 3 个 AppTest 失败，复跑全绿） |
+| 全量测试 | **729/729 通过**（80.4s，2026-11-25；M3 新增评估器 16 例） | `uv run pytest tests/ -q`（2026-11-24 基线 663/663；2026-09-29 首跑曾因真实库被外部进程锁定出现 3 个 AppTest 失败，复跑全绿） |
 | 数据库 | schema **v8**；19 ETFs / 34,282 行 / 2019-01-02→**2026-09-29** | DuckDB 只读查询（本会话） |
-| 交易类事实 | 0 账户 / 0 建议 / 0 实验（研究状态） | 同上 |
+| 交易类事实 | 0 账户 / 0 建议 / **4 条因子评估实验**（研究状态；kind=factor_eval） | 同上 |
 | 权益事件 | 库内 **13 条，全部 `verified=TRUE, inferred=FALSE`**（12 条原事件 + 510500 补登记）；11 条官方拆分/合并比例、1 条分红 0.35 元/份（512690 2021-12-31）、510500 拆分 1.14542 | P1-M1-01/M1-02；`data/backups/equity_apply_report.json` |
 | 因子注册表 | `factors:` **F1 12-1 动量 + F2 20 日低波**（status=evaluating；M3 评估）；`diagnostic_indicators` D01–D12 独立（不参与 IC） | `config/factor_registry.yaml` |
 | CI 校验 | `uv run factor-check` 可运行：注册表↔代码双向一致 + 冒烟调用（2 因子） | `factor_engineering.registry_check` + `scripts/validate_registry.py` |
@@ -54,8 +54,8 @@
 | 因子注册段 | ✅ 已完成（F1/F2 完整定义；status=evaluating；M3 评估） | P1-M2-01/02 |
 | CI 校验脚本 | ✅ 已完成（`factor-check` 双向一致 + 冒烟调用） | P1-M2-03 |
 | 预处理 | ✅ 已完成（截面百分位 rank；缺失不填充；MAD 未启用） | P1-M2-04 |
-| RankIC/ICIR/分组 | 无评估器；无重叠标签稳健性处理 | P1-M3-01 |
-| 因子评估记录 | 无因子评估实验（0 实验）；无统一的评估 JSON 报告格式 | P1-M3-02 |
+| RankIC/ICIR/分组 | ✅ 已完成（M3；F1/F2 × dev/val 共 4 条实验；Spearman/ICIR/3 组） | P1-M3-01 |
+| 因子评估记录 | ✅ 已完成（4 条 `factor_eval`；summary.json + timeseries.csv + panel.parquet；幂等） | P1-M3-02 |
 | 同口径对照/消融 | B0/B1/A 已有基础但未做 Phase 1 研究对照；无模块消融 | P1-M4 |
 | 时间划分/参数邻域/成本压力 | 无预注册划分与完整报告 | P1-M5 |
 | 独立工程对照 | I-02 已决策不用 vectorbt；需等价独立验证方案 | P1-M6 |
@@ -234,22 +234,29 @@
 - [x] **P1-M2-05 注册与预处理回归**
   - `uv run factor-check` 通过；全量 **713/713**；新增文件 ruff 全绿。
 
-### P1-M3 — P1-R3：RankIC/ICIR 与小截面分组（[ ]）
+### P1-M3 — P1-R3：RankIC/ICIR 与小截面分组（✅ 完成 2026-11-25）
 
-- [ ] **P1-M3-01 评估器（预注册口径）**
-  - 决策时点：每月最后一个交易日；标签：未来 21 交易日收盘到收盘收益（纯预测）；截面：当日有有效价格与成熟标签的标的；Spearman RankIC。
-  - ICIR：IC 序列均值/标准差（**默认不年化**），记录期数、缺失、频率；重叠标签用分块/稳健方法做稳健性（报告为主）。
-  - 分组：默认 3 组（有效 N≥9），否则"不可评估"；报告单调性但不设硬门槛。
-  - 验收：手工小样本（含并列、缺失、零方差）逐项核对；只使用已成熟标签（无未来函数）；不可评估有原因。
+- [x] **P1-M3-01 评估器（预注册口径）**
+  - `src/factor_engineering/evaluator.py`：月末决策（标签 21 交易日）、Spearman（并列平均秩；零方差/样本不足 → None）、ICIR（mean/std ddof=1，**不年化**）、3 组（有效 N≥9）、标签结束日 ≤ 段末（拒绝测试段泄漏）。
+  - 测试：`tests/test_factor_eval.py` 16 例（IC 正负/并列/缺失/零方差、ICIR、月末+成熟、分组、面板方向、测试集防泄漏、实验 ID）。
 
-- [ ] **P1-M3-02 评估实验落库 + 报告格式**
-  - `experiments(kind='factor_eval')`：code_version（git commit + dirty）、data_version、pool_version、config_json（因子/参数/区间/成本/方向）、result_location、status（ok/failed/not_evaluable）、conclusion。
-  - 明细：`data/backtests/factor_eval/<experiment_id>/summary.json + timeseries.csv`。
-  - 验收：同输入重跑同结果（确定性 ID/内容）；失败留痕；重复运行不产生重复记录。
+- [x] **P1-M3-02 评估实验落库 + 报告格式**
+  - `scripts/run_factor_eval.py`：默认 dry-run，`--apply` 写 `experiments`；确定性实验 ID（因子/版本/段/期限/价格版本/代码哈希）。
+  - 明细：`data/backtests/factor_eval/<experiment_id>/summary.json + timeseries.csv + panel.parquet`；重复运行 **4→4**（幂等）。
+  - 实验字段：code_version `f86dbed-dirty`、data_version `rp:v1:84b73c560c57|max=2026-09-29`、pool_version `etf19-47715f9c`、config_json、status、conclusion、mode=research。
 
-- [ ] **P1-M3-03 首轮评估（开发+验证；不碰测试集）**
-  - F1/F2 分开评估；披露期数、有效截面 N、缺失；给出可得结论（可为无效/不足）。
-  - 验收：报告含方法与限制；测试集未被使用（有证据）。
+- [x] **P1-M3-03 首轮评估（开发+验证；不碰测试集）**
+
+  | 因子 | 段 | n 期 | IC 均值 | ICIR | 分组（方向调整后） | 描述 |
+  | :--- | :--- | ---: | ---: | ---: | :--- | :--- |
+  | F1 | dev | 35 | −0.0334 | −0.086 | mixed | 弱负 |
+  | F1 | val | 23 | +0.1509 | +0.419 | mixed | 正但不稳定 |
+  | F2 | dev | 47 | +0.0048 | +0.013 | descending | 近零/反向 |
+  | F2 | val | 23 | +0.1418 | +0.464 | ascending | 正但不稳定 |
+
+  - 标签截止：dev **2022-12-29**、val **2024-12-30**（均 ≤ 段末；未使用 2025+ 测试集）；平均截面 17–19。
+  - 结论：dev/val 符号与分组不一致，**证据不足/不稳定**；不据此宣称有效、不调参，测试集保持未使用。
+  - 首轮一次工具错误（CSV 嵌套）以 failed 报告留痕，未写入 experiments；修复后 4 条 `ok`。
 
 ### P1-M4 — P1-R4：简单权重、B0/B1/A 比较与模块消融（[ ]）
 
@@ -347,7 +354,7 @@
 
 - [x] **P1-R1**：✅ 13/13 权益事件核验并应用；✅ 研究价格 `rp:v1:84b73c560c57`（0 未核验跳变）；✅ 权益入账幂等（模拟 14 笔、真实账户守卫）；✅ A 回测接入状态化 ATR（与 daily 同源、可开关、T+1 执行）；✅ 既有回测偏差 0.043%/0.031% 保持。（M1-05 文档同步完成；真实账户启用仍需用户 Gate）
 - [x] **P1-R2**：✅ F1/F2 定义完整（经济假设/公式/单位/窗口/缺失/预处理/期限/截面/入口）；✅ `factor-check` 双向一致（含冒烟调用）；✅ 截面 rank 预处理手工测试（25 例）。
-- [ ] **P1-R3**：RankIC/ICIR/分组按预注册口径实现；手工样本核对；只使用成熟标签；不可评估有原因；实验可复现。
+- [x] **P1-R3**：✅ RankIC/ICIR/分组按预注册口径实现；✅ 手工样本核对（16 例）；✅ 只使用成熟标签（dev/val 标签截止 ≤ 段末，测试集未使用）；✅ 4 条实验可复现（4→4 幂等）；结论为**证据不足/不稳定**（不设门槛）。
 - [ ] **P1-R4**：B0/B1/A 与 F1/F2 同口径对照；3 项消融独立记录；执行基础一致；失败披露。
 - [ ] **P1-R5**：开发/验证/测试用途清楚；测试集一次性；参数邻域 ±20%；成本压力；净收益+风险+换手+费用并列；结论可为无效/不足。
 - [ ] **P1-R6**：等价独立验证逐点/逐事件核对（容差声明）；P1 验收报告与交接；SAA 基准未事后更换。
@@ -374,3 +381,4 @@
 | 2026-11-25 | **P1-M1-04 完成**：`custom_loop` 可选 `stateful_atr`（默认关）接入与 daily 同源的 `update_position_states`（持有期高水位/棘轮/ATR）；T 日收盘触发→T+1 开盘卖出，当日禁回补、冷却期禁买；`run_custom_backtest` 从 settings 构造 RiskManager；真实 510300 关闭偏差 0.043%（保持），开启首个止损 2019-03-08 且独立回放 `match=true`；新增 5 例测试 → 全量 **687/687**。 |
 | 2026-11-25 | **P1-M1-05 完成 / P1-M1 收官**：CALIBER_NOTE 与 README（状态、688 测试、13 verified、Phase 1 命令、安全边界）同步；HANDOFF/PROJECT_MEMORY M1 快照；`register_equity_events.py --apply` 增加 **verified 保护**（不覆盖官方比例/分红）+ 1 例测试；登记未解决项（回测不注入事件、I-02/I-03、真实 Gate）。全量 **688/688**。 |
 | 2026-11-25 | **P1-M2 完成**：`factors.py`（F1 12-1 动量 + F2 20 日低波，基于 `tr_index`；`@factor_entry`）+ `preprocessor.py`（截面百分位 rank，缺失不填充、n<2 不可评估）+ `registry_check.py`/`scripts/validate_registry.py`（双向一致 + 冒烟；`uv run factor-check` OK）；`factor_registry.yaml` F1/F2（evaluating）+ metadata/index；`pyproject` factor-check 入口修正；测试 25 例 → 全量 **713/713**。 |
+| 2026-11-25 | **P1-M3 完成**：`evaluator.py`（月末决策、21 日成熟标签、Spearman、ICIR 不年化、3 组 N≥9、拒绝测试段泄漏）+ `scripts/run_factor_eval.py`（确定性 ID、summary/timeseries/panel、experiments 落库）；F1/F2 × dev/val 4 条实验：F1 dev IC −0.033/val +0.151；F2 dev +0.005/val +0.142，dev/val 符号与分组不一致 → **证据不足/不稳定**；重复运行 4→4 幂等；测试 16 例 → 全量 **729/729**。 |

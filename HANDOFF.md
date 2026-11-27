@@ -1,8 +1,8 @@
 # HANDOFF.md — Session 交接文档
 
-> **生成时间**: 2026-11-25（Phase 1 M2 完成）| **分支**: `main` | **最新提交**: `5a69f20 phase 1.1 done`（M1-01/02 已提交；M1-03/04/05 + M2 未提交）
-> **当前状态**: Phase 1.1 ✅ 完成；**Phase 1：P1-M0 ✅ / P1-M1 ✅ / P1-M2 ✅**；M3 RankIC/ICIR 待启动
-> **下一步**: M3 RankIC/ICIR（月末决策、21 日成熟标签、Spearman、ICIR 不年化、3 组小截面；评估落库 experiments）→ M4 B0/B1/A 对照与消融；真实账户启用 Gate 未触发
+> **生成时间**: 2026-11-25（Phase 1 M3 完成）| **分支**: `main` | **最新提交**: `f86dbed style: ruff baseline cleanup`（M3 未提交）
+> **当前状态**: Phase 1.1 ✅ 完成；**Phase 1：P1-M0 ✅ / P1-M1 ✅ / P1-M2 ✅ / P1-M3 ✅**；M4 B0/B1/A 对照与消融待启动
+> **下一步**: M4 B0/B1/A 同口径对照 + 3 项消融（宏观/ATR/权重）；随后 M5 时间划分/参数邻域/成本压力 → M6 独立验证；真实账户启用 Gate 未触发
 
 ## Phase 1 进度快照（2026-11-25）
 
@@ -14,7 +14,8 @@
 - **状态化 ATR（M1-04）**: `custom_loop` 可选 `stateful_atr`（默认关）复用 daily `update_position_states`；T 收盘触发→T+1 开盘卖出、当日禁回补、冷却期禁买；510300 关闭偏差 0.043%（保持），开启首个止损 2019-03-08 且独立回放 `match=true`
 - **口径/文档（M1-05）**: `CALIBER_NOTE` 明确"执行/估值用原始价、不注入分红/份额事件；研究总收益 rp:v1；权益入账独立"；README/HANDOFF/记忆同步；`register_equity_events.py --apply` 增加 **verified 保护**（不覆盖官方比例/分红）
 - **因子注册（M2）**: F1 `momentum_12_1`（252/21，tr_index）+ F2 `low_vol_20`（20 日，反向）；`factor_registry.yaml` F1/F2（evaluating）；`uv run factor-check` 双向一致 + 冒烟；截面百分位 rank 预处理
-- **测试**: **713/713**（2026-11-25；M2 新增因子 8 + 预处理 11 + 注册校验 6）
+- **因子评估（M3）**: F1/F2 × dev/val **4 条实验**（月末、21 日成熟标签、Spearman/ICIR/3 组）；F1 dev −0.033/val +0.151，F2 dev +0.005/val +0.142 → **证据不足/不稳定**；测试集未使用；`experiments` 4 条（幂等 4→4）；报告 `data/backtests/factor_eval/`
+- **测试**: **729/729**（2026-11-25；M3 新增评估器 16 例）
 - **证据**: `data/backups/equity_event_verification_curated.json`；`data/backups/probe_phase1_equity_events_20261124_225442.json`；`data/backups/512100_merge_20220902.pdf`
 - **注意**: 库内行情截止 2026-09-29；如需更新走 daily 增量并处理权益事件阻断，勿全量 fetch-data 绕过
 
@@ -34,8 +35,8 @@
 ### ⚠️ 状态认知（务必先消化）
 
 - **Phase 0.5 + M8 完成**（2026-09-20）；**Phase 1.1 完成**（2026-09-29）；**Phase 1 M1 数据/账本/回测前置完成**（2026-11-25，P1-R1 ✅）。
-- **Phase 1 剩余研究**：M3 RankIC/ICIR（月末决策、21 日成熟标签、Spearman、ICIR 不年化、3 组小截面；评估落库 `experiments`）→ M4 B0/B1/A 对照与消融 → M5 时间划分/成本压力 → M6 独立验证与验收；**不自动开始**。
-- 真实库：schema **v8**；19 只 ETFs（行情至 **2026-09-29**）；`equity_events` **13 条全部 verified**（官方拆分/合并比例 + 1 条分红 0.35 元/份）；诊断数据：`securities` 7179 / `diag_price_daily` 11,943 / `diagnostic_snapshots` 6 / `watchlist` 3（含 603237）；**0 账户 / 0 建议 / 实验表 0**。
+- **Phase 1 剩余研究**：M4 B0/B1/A 同口径对照 + 3 项消融（宏观/ATR/权重）→ M5 时间划分/参数邻域/成本压力 → M6 独立验证与验收；**不自动开始**。
+- 真实库：schema **v8**；19 只 ETFs（行情至 **2026-09-29**）；`equity_events` **13 条全部 verified**（官方拆分/合并比例 + 1 条分红 0.35 元/份）；诊断数据：`securities` 7179 / `diag_price_daily` 11,943 / `diagnostic_snapshots` 6 / `watchlist` 3（含 603237）；**0 账户 / 0 建议 / 4 条因子评估实验（factor_eval）**。
 - 研究规则声明：技术评分（diag-v0.1-research）与条件阈值（cond-v0.1-research）均为**研究示例**，未经有效性验证，页面已标注；缺失不视为低风险。
 - 研究口径（P1-M1）：研究总收益序列 `rp:v1:84b73c560c57`（`data/cleaned/research_prices/`，不用于成交）；权益入账仅模拟账户验证（真实账户需 `--allow-real`）；回测引擎执行/估值仍用原始价，**未注入分红/份额事件**。
 - **未提交改动**: M1-03/04/05（`equity_accounting.py`、`custom_loop.py` 状态化 ATR、新测试/脚本、文档）；M1-01/02 已提交为 `5a69f20`。**不要丢弃**；提交前跑 `uv run pytest tests/ -q`（688）+ `uv run ruff check`。
@@ -127,10 +128,10 @@ uv run daily / fetch-data / backtest / baseline / account-import  # 既有命令
 
 ## 下一步（由用户确认）
 
-- **M3 RankIC/ICIR**（`docs/task-phase1.md`）：月末决策、21 日成熟标签、Spearman、ICIR 不年化、3 组小截面；评估落库 `experiments`（kind=factor_eval）；只使用成熟标签，不碰测试集。**不自动开始。**
+- **M4 B0/B1/A 对照与消融**（`docs/task-phase1.md`）：F1/F2 月度 Top-5 等权（可交易子集，T+1 开盘，整手/成本同一执行基础）；B0/B1/A 同价格/成本/期间/产品范围；3 项消融（宏观开/关、ATR 开/关、等权 vs 1/σ）；不做参数搜索。**不自动开始。**
 - 可选准备：录入真实账户（`account-import`）写入 `settings.rebalancing.account`，观察 paper 运行（真实账户启用 Gate 的前瞻证据）。
 - 可选：打开面板体验单标的诊断（真实库已有 6 份演示快照与 3 条观察名单，可直接查看）。
-- 权益事件：13 条全部 verified（官方比例 + 1 条分红）；512100/510500 已核验，无需再推断。
+- 权益事件：13 条全部 verified（官方比例 + 1 条分红）；512100/510500 已核验。
 
 ---
 
