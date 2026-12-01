@@ -27,12 +27,17 @@ from data_pipeline.duckdb_manager import DuckDBManager  # noqa: E402
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="P1-M4 组合对照")
+    parser = argparse.ArgumentParser(description="P1-M4/M5 组合对照")
     parser.add_argument("--apply", action="store_true", help="写 experiments 表")
     parser.add_argument("--start", default="2020-01-02")
     parser.add_argument("--end", default="2024-12-31")
     parser.add_argument("--data-start", default="2019-01-02")
     parser.add_argument("--factors", nargs="*", default=["F1", "F2"])
+    parser.add_argument("--milestone", default="P1M4")
+    parser.add_argument("--tag", default="", help="运行标签 (如 -STRESS2X)")
+    parser.add_argument("--purpose", default=None)
+    parser.add_argument("--only", nargs="*", default=None, help="仅运行指定策略名")
+    parser.add_argument("--factor-top-n", type=int, default=5)
     parser.add_argument("--out", default=None)
     parser.add_argument("--db", default=None)
     args = parser.parse_args()
@@ -53,6 +58,10 @@ def main() -> None:
         result = run_comparison(
             db, settings, start, end, out_root,
             factors=tuple(args.factors), data_start=data_start,
+            milestone=args.milestone, run_tag=args.tag,
+            purpose=args.purpose,
+            only=tuple(args.only) if args.only else None,
+            factor_top_n=args.factor_top_n,
         )
         comparison = result["comparison"]
         print(f"run: {result['run_id']} | {start} → {end}")

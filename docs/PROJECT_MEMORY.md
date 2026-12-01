@@ -11,11 +11,11 @@
 | 字段                   | 值                                                                  |
 | :--------------------- | :------------------------------------------------------------------ |
 | **项目启动日期** | 2025-07-15                                                          |
-| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 研究进行中（P1-M0 ✅；P1-M1 ✅；P1-M2 ✅；P1-M3 ✅；P1-M4 ✅；M5 待启动；2026-11-25）** |
-| **当前 Task**    | `docs/task-phase1.md`（P1-M1/M2/M3/M4 ✅；M5 时间划分/成本压力待启动）；`docs/task-phase1.1.md` 保留为历史 |
+| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 研究进行中（P1-M0–M5 ✅；M6 独立验证/验收待启动；2026-11-25）** |
+| **当前 Task**    | `docs/task-phase1.md`（P1-M1–M5 ✅；M6 独立验证/验收待启动）；`docs/task-phase1.1.md` 保留为历史 |
 | **Phase 进度**   | Phase 0 代码 T0.1~T0.10 ✅ / §8.1 收尾补项 6 组 ✅（A0-1…A0-6 全部闭合；推送失败持久化转 M2） |
 | **Gate 状态**    | 工程 Gate + P05-D1–D8 ✅（审计 §5）; **真实账户启用 Gate 未触发**（需用户明确启用, spec §8.7） |
-| **最后更新**     | 2026-11-25 (P1-M4：B0/B1/A + 3 消融 8 条实验；无主动策略优于 B1；全量 735/735) |
+| **最后更新**     | 2026-11-25 (P1-M5：冻结 + 测试集一次性 + 邻域/成本压力；50 组 0 失败；证据不足；全量 740/740) |
 
 ---
 
@@ -648,6 +648,23 @@
 - **影响范围**: `src/backtest/portfolio_compare.py`；`scripts/run_portfolio_compare.py`；`tests/test_portfolio_compare.py`；真实库 `experiments` 新增 8 条（4 条 factor_eval + 8 条 = 共 12）；报告缓存。
 - **后续动作**: **M5 时间划分/参数邻域/成本压力**（一次性测试集、失败披露）→ M6 独立验证/验收
 
+### EV-043 — P1-M5：冻结、测试集一次性、参数邻域与成本压力 🟡
+
+- **日期**: 2026-11-25
+- **类型**: 时间划分 / 稳健性 / 最终测试 / Phase 1 批次完成
+- **描述**:
+  - **冻结先于测试**: `data/backtests/m5/freeze.json`（freeze_id `51f2181e0dfedb39`；git `5f36835` dirty；研究价格 `rp:v1:84b73c560c57`；max 2026-09-29；代码/配置哈希、口径、splits 全记录）；`test_run.json` 标记一次性运行。
+  - **测试集一次性（2025-01-02–2026-09-29；n=19）**:
+    - F1 RankIC **+0.0946** / ICIR 0.197（ascending）；F2 **−0.1335** / −0.319（descending）。
+    - 组合：B0/B1 **13.79%**（B1 未触发再平衡、与 B0 同路径）、A 1.58%、A_NO_MACRO −0.18%、A_NO_ATR 9.37%、A_EQUAL −2.03%、F1_TOP5 10.73%（波动 33.28%、回撤 −43.04%）、F2_TOP5 3.96%。
+    - 未回改参数；`experiments` 12→22（+2 factor_eval + 8 portfolio/ablation）。
+  - **参数邻域（仅 dev/val；24 组 IC + 6 组 Top-N；0 失败）**: F1 dev 全负（−2.77%～−6.84%）、val 全正（+15.09%～+19.46%）→ 段间符号翻转；F1 Top-N 4/5/6 年化 −9.77%/−3.14%/−3.66%。F2 dev 近零（−0.42%～+2.84%）、val 正（+12.20%～+15.06%）；Top-N 4/5/6 = +1.98%/+0.49%/−1.95% → 对 N 敏感。不据此重选。
+  - **成本压力（2020–2024；`legacy_stress` vs `research_stress_2x`）**: 年化变化 B0 −0.03pp、B1 −0.00pp、A **−2.30pp**、F1 −1.10pp、F2 −1.06pp；费用约翻倍；滑点含在成交价、不二次扣现金。
+  - **结论/披露**: 50 组结果 0 失败；F1/F2 三段符号不一致 → **证据不足/不稳定**；测试段主动策略最高 F1_TOP5 10.73% 仍低于 B0/B1 13.79%，且高波动/深回撤 → **不支持主动策略升级**；测试段约 1.75 年、19 期，年化/ICIR 对短期敏感；样本外预期按 50% 折算。
+  - **验证**: `tests/test_m5.py` 5 例；全量 **740/740**；ruff 新文件零告警；`factor-check` OK。
+- **影响范围**: `scripts/run_m5.py`（新）；`scripts/run_factor_eval.py`（test split）；`src/backtest/portfolio_compare.py`（milestone/tag/only/Top-N 参数化）；`scripts/run_portfolio_compare.py`（CLI）；`tests/test_m5.py`；`docs/user_guide.md`（研究工具章节/13 条事件/安全边界）；真实库 `experiments` +10 条；报告 `data/backtests/m5/`（freeze/test_run/M5_REPORT/neighborhood/cost_stress）。
+- **后续动作**: **M6 等价独立验证与验收**（逐点/逐事件核对、P1-R1–R6 验收报告、HANDOFF/PROJECT_MEMORY/README 同步）→ 不自动开始；真实账户 Gate 未触发
+
 ---
 
 ## 四、关键产出索引
@@ -754,12 +771,13 @@
     - M6 完成: 验收对照全过; 在线端到端演示（6 类样本, 证据 `m6_e2e_demo_20260929_2246.json`）; 回归 **663/663** + `rehearsal_m7` ALL_OK + `backtest` 偏差 0.043%/0.031%; 银行权益字段修复
     - 下一步（历史）: Phase 1 研究（当时未开始）；已完成 P1-M1，见第 18 项
     - 纪律: 诊断链不写账户/目标/建议/池; 未核验权益事件窗口暂停相关指标; 规则卡冻结后调参走新 rules_version; **Phase 1.1 完成 ≠ 实盘授权（真实账户启用 Gate 未触发）**
-18. **Phase 1 M1–M4 完成（2026-11-25）**
+18. **Phase 1 M1–M5 完成（2026-11-25）**
     - M1: 13/13 权益事件 verified；研究价格 `rp:v1:84b73c560c57`；权益入账模拟 14 笔；A 回测状态化 ATR（510300 偏差 0.043%）
     - M2: F1 12-1 动量 + F2 20 日低波；`uv run factor-check` 双向一致 + 冒烟；截面百分位 rank 预处理
     - M3: F1/F2 × dev/val 4 条实验（IC/ICIR/3 组）；结论证据不足/不稳定；测试集未使用；experiments 4 条幂等（4→4）
     - M4: B0/B1/A + 3 消融 + F1/F2 Top-5 共 8 条实验（2020–2024 计分）；无主动策略优于 B1（B1 7.72% / B0 4.69% / A −0.24% / A_NO_ATR 3.90% / F2 0.49% / F1 −3.14%）；ATR 消融换手 50.4→12.9；experiments 12 条幂等（12→12）
-    - 全量 **735/735**；下一步 M5（冻结规则 + 测试集一次性运行 + 参数邻域 ±20% + 不利成本情景）
+    - M5: 冻结（freeze_id 51f2181e0dfedb39）→ 测试集一次性（F1 IC +0.0946、F2 −0.1335；B0/B1 13.79%、A 1.58%、F1_TOP5 10.73%）；邻域 24+6（F1 段间符号翻转、F2 对 Top-N 敏感）；成本压力 A −2.30pp；50 组 0 失败；结论证据不足/不支持升级；experiments 12→22
+    - 全量 **740/740**；下一步 M6（等价独立验证 + P1-R1–R6 验收与交接）
 
 ---
 
@@ -788,8 +806,16 @@ uv run baseline --strategy B1 --write-account     # 同时把模拟账户写入�
 # Streamlit 信号面板 (默认 http://localhost:8501)
 uv run streamlit run dashboard/app.py
 
-# 全量测试 (447)
+# 全量测试 (740)
 uv run pytest tests/ -v
+
+# Phase 1 研究 (M1–M5; 详见 HANDOFF/README; 默认 dry-run 的命令需 --apply 才写库/实验)
+uv run python scripts/materialize_research_prices.py          # 研究总收益序列 rp:v1
+uv run python scripts/apply_equity_to_account.py --account <ID>  # 权益事件入账 (默认 dry-run)
+uv run factor-check                                           # 因子注册表 ↔ 代码
+uv run python scripts/run_factor_eval.py [--apply]            # RankIC/ICIR (默认 dev/val)
+uv run python scripts/run_portfolio_compare.py [--apply]      # B0/B1/A/F1/F2 对照
+uv run python scripts/run_m5.py freeze|test|neighborhood|cost-stress|report  # P1-M5 编排
 
 # 权益事件登记 (M8; --check 列出未登记巨幅跳变; --apply 登记已核验清单)
 uv run python scripts/register_equity_events.py --check

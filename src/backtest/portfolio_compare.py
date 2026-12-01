@@ -259,8 +259,12 @@ def nav_metrics(
 
 def make_experiment_id(
     strategy: str, start: date, end: date, code_hash: str,
+    *, milestone: str = "P1M4", tag: str = "",
 ) -> str:
-    return f"P1M4-{strategy}-{start:%Y%m%d}-{end:%Y%m%d}-C{code_hash[:8]}"
+    return (
+        f"{milestone}-{strategy}{tag}-{start:%Y%m%d}-{end:%Y%m%d}"
+        f"-C{code_hash[:8]}"
+    )
 
 
 def code_hash() -> str:
@@ -337,12 +341,22 @@ def run_comparison(
     *,
     factors: tuple[str, ...] = ("F1", "F2"),
     data_start: date | None = None,
+    milestone: str = "P1M4",
+    run_tag: str = "",
+    purpose: str | None = None,
+    only: tuple[str, ...] | None = None,
+    factor_top_n: int = 5,
 ) -> dict:
     """执行 B0/B1/A/消融/F1/F2 同口径对照, 写报告与实验记录 (不写库).
 
     Args:
         start/end: 计分区间 (默认 2020-01-02–2024-12-31; 2019 为指标预热).
         data_start: 指标/池预热起点 (默认 2019-01-02).
+        milestone: 实验 ID 前缀 (P1M4/P1M5).
+        run_tag: 运行标签 (如 "-STRESS2X"), 用于区分同期间不同成本情景.
+        purpose: 实验用途说明; 缺省按 M4 口径.
+        only: 仅运行指定策略名 (None=全部).
+        factor_top_n: F1/F2 组合的 Top-N (默认 5).
     """
     data_start = data_start or date(2019, 1, 2)
     universe = _universe(settings)
@@ -369,7 +383,12 @@ def run_comparison(
     registry = yaml_load_registry()
 
     code = code_hash()
-    run_id = f"P1M4-{start:%Y%m%d}-{end:%Y%m%d}-C{code[:8]}"
+    run_id = (
+        f"{milestone}-{start:%Y%m%d}-{end:%Y%m%d}{run_tag}-C{code[:8]}"
+    )
+    purpose = purpose or (
+        "P1-M4 B0/B1/A 同口径对照与消融（开发+验证；不使用测试集）"
+    )
     out_dir = Path(out_root) / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -395,7 +414,8 @@ def run_comparison(
         }
         func = FACTOR_FUNCS[factor_id]
         factor_targets[factor_id] = build_factor_targets(
-            prices, func, params, str(spec["direction"]), dates, buyable, top_n=5,
+            prices, func, params, str(spec["direction"]), dates, buyable,
+            top_n=factor_top_n,
         )
 
     strategies: dict[str, dict] = {}
@@ -419,9 +439,10 @@ def run_comparison(
     ]
     for factor_id in factors:
         jobs.append((
-            f"{factor_id}_TOP5",
+            f"{factor_id}_TOP{factor_top_n}",
             _strategy_config(
-                f"{factor_id}_TOP5", targets=f"{factor_id}_TOP5",
+                f"{factor_id}_TOP{factor_top_n}",
+                targets=f"{factor_id}_TOP{factor_top_n}",
                 stateful_atr=False, use_macro=False, weight_method="equal",
             ),
             factor_targets[factor_id],
@@ -430,6 +451,8 @@ def run_comparison(
     started_at = datetime.now()
     metrics: dict[str, dict] = {}
     for name in ("B0", "B1"):
+        if only is not None and name not in only:
+            continue
         result = run_baseline_strategy(db, settings, name, start, end)
         traded_amount = sum(
             _event_amount(event) for event in result.events
@@ -454,6 +477,8 @@ def run_comparison(
         )
 
     for name, config, targets in jobs:
+        if only is not None and name not in only:
+            continue
         result = run_custom_strategy(
             ohlcv_all.filter(pl.col("date") >= signal_start),
             targets, settings, settlement,
@@ -487,7 +512,9 @@ def run_comparison(
     for name, item in strategies.items():
         m = item["metrics"]
         records.append({
-            "experiment_id": make_experiment_id(name, start, end, code),
+            "experiment_id": make_experiment_id(
+                name, start, end, code, milestone=milestone, tag=run_tag,
+            ),
             "kind": item["kind"],
             "code_version": code_version,
             "data_version": data_version,
@@ -501,7 +528,7 @@ def run_comparison(
                 "research_price_version": research_version,
             }, ensure_ascii=False),
             "cost_scenario": settings.get("trading_cost", {}).get("scenario"),
-            "purpose": "P1-M4 B0/B1/A 同口径对照与消融（开发+验证；不使用测试集）",
+            "purpose": purpose,
             "result_location": item["result_location"],
             "status": "ok",
             "conclusion": (
@@ -526,13 +553,14 @@ def run_comparison(
         "research_price_version": research_version,
         "data_version": data_version,
         "code_version": code_version,
+        "purpose": purpose,
         "strategies": {name: item["metrics"] for name, item in strategies.items()},
         "notes": [
-            "2019-01-02–2019-12-31 为指标/池预热, 不计入对照; 计分 2020-01-02–2024-12-31",
+            f"{data_start} 起为指标/池预热; 计分 {start}–{end}",
             "A 为月度研究代理: 月末 daily 宏观+池+优化目标, T+1 开盘; "
             "不含账户层调仓/固定窗口预交易 ATR",
             "B0/B1 为固定研究 SAA; A/F 使用 19 只 ETF 研究池 (产品范围差异已披露)",
-            "A/F 指标需要预热; 早期可能空仓; 未使用 2025+ 测试集",
+            "A/F 指标需要预热; 早期可能空仓; 测试集使用与否见 purpose",
             "描述性结果; 不设收益/夏普门槛, 不据此自动启用策略",
         ],
     }
@@ -540,7 +568,7 @@ def run_comparison(
         json.dumps(comparison, ensure_ascii=False, indent=2), encoding="utf-8",
     )
     lines = [
-        f"# P1-M4 组合对照 {run_id}", "",
+        f"# {milestone} 组合对照 {run_id}", "",
         f"期间 {start} → {end} | 成本 {comparison['cost_scenario']} | "
         f"研究价格 {research_version}", "",
         "| 策略 | 年化 | 波动 | 最大回撤 | 换手 | 费用 | 期末净值 | 成交 |",

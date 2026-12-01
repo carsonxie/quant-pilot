@@ -1,12 +1,14 @@
 """P1-M3 因子评估 CLI：RankIC/ICIR + 小截面分组 + 实验落库.
 
 默认 dry-run（只算 + 写报告）；`--apply` 才写 `experiments` 表。
-只评估开发/验证段；标签结束日不得越过段结束日（不碰测试集）。
+默认只评估开发/验证段；测试段（2025–2026.09）仅供 P1-M5 一次性运行，
+标签结束日不得越过段结束日（不提前使用测试数据）。
 
 Usage:
     uv run python scripts/run_factor_eval.py              # 计算 + 报告
     uv run python scripts/run_factor_eval.py --apply      # 计算 + 写 experiments
     uv run python scripts/run_factor_eval.py --factors F1 --splits dev
+    uv run python scripts/run_factor_eval.py --splits test  # P1-M5 一次性测试段
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ FACTOR_FUNCS = {"F1": momentum_12_1, "F2": low_vol_20}
 SPLITS = {
     "dev": (date(2019, 1, 2), date(2022, 12, 31)),
     "val": (date(2023, 1, 1), date(2024, 12, 31)),
+    "test": (date(2025, 1, 1), date(2026, 9, 29)),
 }
 PRICE_DIR = PROJECT_ROOT / "data" / "cleaned" / "research_prices"
 OUT_ROOT = PROJECT_ROOT / "data" / "backtests" / "factor_eval"
@@ -124,6 +127,16 @@ def main() -> None:
 
     records: list[dict] = []
     failed = 0
+    if "test" in args.splits:
+        print(
+            "⚠️ 测试段（2025-01-01–2026-09-29）为 P1-M5 一次性运行: "
+            "先确认冻结记录已生成; 结果只报告, 不回改参数。"
+        )
+    purpose = (
+        "P1-M5 测试集一次性运行（2025-01-01–2026-09-29；不回改参数）"
+        if "test" in args.splits
+        else "P1-M3 RankIC/ICIR 首轮评估（开发/验证；不使用测试集）"
+    )
     for factor_id in args.factors:
         spec = registry["factors"][factor_id]
         func = FACTOR_FUNCS[factor_id]
@@ -203,7 +216,7 @@ def main() -> None:
                     "code_hash": code_hash[:8],
                 }, ensure_ascii=False),
                 "cost_scenario": None,
-                "purpose": "P1-M3 RankIC/ICIR 首轮评估（开发/验证；不使用测试集）",
+                "purpose": purpose,
                 "result_location": str(out_dir),
                 "status": status,
                 "conclusion": conclusion,
