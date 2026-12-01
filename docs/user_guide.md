@@ -412,6 +412,7 @@ uv run baseline --strategy B0 --write-account                        # 同时写
   → 没有稳定的参数平原；
 - 测试段约 1.75 年、19 个决策期，年化与 ICIR 对短期样本敏感；样本外预期按 50% 折算。
 - 研究完成 ≠ 实盘授权：真实账户启用 Gate 仍未触发（见第 10 节）。
+- 独立验证 36/36 通过（因子/RankIC/权重/净值/费用逐点核对）；Phase 1 验收报告见 `docs/phase1-acceptance.md`。
 
 ### 8.3 绩效报告的口径（务必理解）
 
@@ -432,6 +433,7 @@ uv run baseline --strategy B0 --write-account                        # 同时写
 | `data/backtests/factor_eval/` | 因子评估报告（summary/timeseries/panel） | 可重建（重跑评估） |
 | `data/backtests/portfolio_compare/` | B0/B1/A/F1/F2 组合对照报告 | 可重建（重跑对照） |
 | `data/backtests/m5/` | M5 冻结/测试/邻域/成本压力报告（`M5_REPORT.md`） | 报告保留；测试集**不重跑** |
+| `data/backtests/m6/` | M6 独立验证报告（因子/IC/权重/净值/费用逐点核对） | 可重跑（`run_m6_verify`） |
 | `data/backups/` | 迁移前备份与演练副本；接口探针与端到端演示证据 JSON | 建议保留 |
 | `docs/account_events_template.csv` | 账户事件 CSV 模板 | — |
 | `config/settings.yaml` | 全部参数（唯一来源；含 `diagnostics` 取数节） | — |
@@ -445,7 +447,7 @@ uv run baseline --strategy B0 --write-account                        # 同时写
 
 1. **系统不会自动下单**，任何买卖都由你人工执行。
 2. `mode: research/paper` 下所有输出均为研究/模拟；改 `real` 也**不会**自动启用真实资金策略。
-3. **Phase 0.5 / 1.1 / Phase 1 研究（M1–M5）完成 ≠ 允许实盘**：真实账户启用需另行评估（账户核对、配置确认、前瞻运行证据、你明确决定）。
+3. **Phase 0.5 / 1.1 / Phase 1 研究（M1–M6）完成 ≠ 允许实盘**：真实账户启用需另行评估（账户核对、配置确认、前瞻运行证据、你明确决定）。
 4. 本项目是辅助工具，**不构成投资建议**；回测与模拟结果不代表未来收益。
 5. 权益事件已 **13 条全部核验并登记**；`equity_accounting` 可对纸面账户自动入账。真实账户仍受 Gate 限制：`--allow-real` 前请确认账户核对与前瞻证据，系统不会自动改动真实账户。
 6. **单标的诊断不是买卖建议**："正常"仅表示当前规则下未触发关注项（≠安全或值得买入），"防御"表示需重点复核（≠卖出）；

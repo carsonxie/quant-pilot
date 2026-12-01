@@ -11,11 +11,11 @@
 | 字段                   | 值                                                                  |
 | :--------------------- | :------------------------------------------------------------------ |
 | **项目启动日期** | 2025-07-15                                                          |
-| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 研究进行中（P1-M0–M5 ✅；M6 独立验证/验收待启动；2026-11-25）** |
-| **当前 Task**    | `docs/task-phase1.md`（P1-M1–M5 ✅；M6 独立验证/验收待启动）；`docs/task-phase1.1.md` 保留为历史 |
+| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 ✅ 完成（P1-M0–M6, 2026-11-25；验收 `docs/phase1-acceptance.md`）；Phase 1.5 未启动（需用户确认）** |
+| **当前 Task**    | Phase 1 验收已完成；下一步 Phase 1.5 需用户确认；`docs/task-phase1.1.md` 保留为历史 |
 | **Phase 进度**   | Phase 0 代码 T0.1~T0.10 ✅ / §8.1 收尾补项 6 组 ✅（A0-1…A0-6 全部闭合；推送失败持久化转 M2） |
 | **Gate 状态**    | 工程 Gate + P05-D1–D8 ✅（审计 §5）; **真实账户启用 Gate 未触发**（需用户明确启用, spec §8.7） |
-| **最后更新**     | 2026-11-25 (P1-M5：冻结 + 测试集一次性 + 邻域/成本压力；50 组 0 失败；证据不足；全量 740/740) |
+| **最后更新**     | 2026-11-25 (P1-M6：独立验证 36/36；Phase 1 验收报告；全量 751/751) |
 
 ---
 
@@ -665,6 +665,20 @@
 - **影响范围**: `scripts/run_m5.py`（新）；`scripts/run_factor_eval.py`（test split）；`src/backtest/portfolio_compare.py`（milestone/tag/only/Top-N 参数化）；`scripts/run_portfolio_compare.py`（CLI）；`tests/test_m5.py`；`docs/user_guide.md`（研究工具章节/13 条事件/安全边界）；真实库 `experiments` +10 条；报告 `data/backtests/m5/`（freeze/test_run/M5_REPORT/neighborhood/cost_stress）。
 - **后续动作**: **M6 等价独立验证与验收**（逐点/逐事件核对、P1-R1–R6 验收报告、HANDOFF/PROJECT_MEMORY/README 同步）→ 不自动开始；真实账户 Gate 未触发
 
+### EV-044 — P1-M6：独立验证与 Phase 1 验收 🟡
+
+- **日期**: 2026-11-25
+- **类型**: 独立工程对照 / 验收 / Phase 1 收官
+- **描述**:
+  - **`src/backtest/independent_verify.py`**（纯 numpy/pandas）: 独立重写 F1/F2 因子、Spearman、Top-N 目标排序、自研循环成交回放、基准事件回放；**不复用主实现公式/账本**。
+  - **`scripts/run_m6_verify.py`**（只读）: 逐点/逐事件核对，记录容差；超容差退出码 1。
+  - **36 项检查全部通过**: F1/F2 各 34,282 点（0 不一致；F2 最大差 1.81e-16）；RankIC dev/val/test 全部决策日（35/23/19 期/段，0）；Top-5 权重 600/610 点（0）；A/F2 净值各 1,213 日（0）、B0/B1 各 1,212 日（最大差 4.9e-07，来自 6 位舍入）；费用 4 项（≤9.1e-12，基准 4.9e-07）。
+  - **容差**: 因子 atol 1e-10 / rtol 1e-9；IC 1e-10；权重 1e-12；NAV/费用 0.01 元；未用相关系数替代逐点核对。
+  - **`docs/phase1-acceptance.md`**: P1-R1–R6 对照、spec §8.3 验收清单、支持/限制矩阵、结论与证据索引；未以"页面可用/代码完成"宣称有效；真实账户 Gate 未触发。
+  - **验证**: `tests/test_m6_verify.py` 11 例；全量 **751/751**；ruff 新文件零告警；`factor-check` OK。
+- **影响范围**: `src/backtest/independent_verify.py`（新）；`scripts/run_m6_verify.py`（新）；`tests/test_m6_verify.py`（新）；`docs/phase1-acceptance.md`（新）；`docs/task-phase1.md` / `HANDOFF.md` / `README.md` / `docs/user_guide.md`；报告 `data/backtests/m6/verification.json/md`。
+- **后续动作**: Phase 1 收官；**Phase 1.5（风险/因子归因、策略治理）需用户确认后启动**；不自动开始；真实账户 Gate 未触发
+
 ---
 
 ## 四、关键产出索引
@@ -672,9 +686,12 @@
 | 产出                                 | 路径                                              | Phase | 状态                         |
 | :----------------------------------- | :------------------------------------------------ | :---- | :--------------------------- |
 | 项目配置 + 依赖管理                  | `pyproject.toml`                                | P0    | ✅                           |
-| 全局参数 + 20 ETF 标的池             | `config/settings.yaml`                          | P0    | ✅                           |
-| 因子注册表 (空)                      | `config/factor_registry.yaml`                   | P0    | ✅ 待 P1-D1 填充             |
+| 全局参数 + 19 ETF 标的池             | `config/settings.yaml`                          | P0    | ✅                           |
+| 因子注册表 F1/F2（evaluating）       | `config/factor_registry.yaml`                   | P1    | ✅ M2                        |
 | 任务路线图                           | `docs/task.md`                                  | P0    | ✅ T0.1 已完成               |
+| Phase 1 任务/评估契约与证据          | `docs/task-phase1.md`                           | P1    | ✅ P1-M0–M6                  |
+| Phase 1 验收报告                     | `docs/phase1-acceptance.md`                     | P1    | ✅ 2026-11-25                |
+| Phase 1 独立验证报告                 | `data/backtests/m6/verification.md`             | P1    | ✅ 36/36                     |
 | Akshare 双源获取 (Sina + eastmoney)  | `src/data_pipeline/fetchers/akshare_fetcher.py` | P0    | ✅ Sina 主力, eastmoney 备用 |
 | DuckDB 数据库 (19 ETFs, 34,073 rows) | `data/quant_pilot.duckdb`                       | P0    | ✅ 全量历史数据已入库        |
 | DuckDB 管理器 (6 表 + UPSERT)        | `src/data_pipeline/duckdb_manager.py`           | P0    | ✅                           |
@@ -771,13 +788,14 @@
     - M6 完成: 验收对照全过; 在线端到端演示（6 类样本, 证据 `m6_e2e_demo_20260929_2246.json`）; 回归 **663/663** + `rehearsal_m7` ALL_OK + `backtest` 偏差 0.043%/0.031%; 银行权益字段修复
     - 下一步（历史）: Phase 1 研究（当时未开始）；已完成 P1-M1，见第 18 项
     - 纪律: 诊断链不写账户/目标/建议/池; 未核验权益事件窗口暂停相关指标; 规则卡冻结后调参走新 rules_version; **Phase 1.1 完成 ≠ 实盘授权（真实账户启用 Gate 未触发）**
-18. **Phase 1 M1–M5 完成（2026-11-25）**
+18. **Phase 1 M1–M6 完成（2026-11-25，Phase 1 收官）**
     - M1: 13/13 权益事件 verified；研究价格 `rp:v1:84b73c560c57`；权益入账模拟 14 笔；A 回测状态化 ATR（510300 偏差 0.043%）
     - M2: F1 12-1 动量 + F2 20 日低波；`uv run factor-check` 双向一致 + 冒烟；截面百分位 rank 预处理
     - M3: F1/F2 × dev/val 4 条实验（IC/ICIR/3 组）；结论证据不足/不稳定；测试集未使用；experiments 4 条幂等（4→4）
     - M4: B0/B1/A + 3 消融 + F1/F2 Top-5 共 8 条实验（2020–2024 计分）；无主动策略优于 B1（B1 7.72% / B0 4.69% / A −0.24% / A_NO_ATR 3.90% / F2 0.49% / F1 −3.14%）；ATR 消融换手 50.4→12.9；experiments 12 条幂等（12→12）
     - M5: 冻结（freeze_id 51f2181e0dfedb39）→ 测试集一次性（F1 IC +0.0946、F2 −0.1335；B0/B1 13.79%、A 1.58%、F1_TOP5 10.73%）；邻域 24+6（F1 段间符号翻转、F2 对 Top-N 敏感）；成本压力 A −2.30pp；50 组 0 失败；结论证据不足/不支持升级；experiments 12→22
-    - 全量 **740/740**；下一步 M6（等价独立验证 + P1-R1–R6 验收与交接）
+    - M6: 独立验证 36/36（因子 68,564 点、RankIC 全部决策日、权重 1,210 点、净值 4,850 日、费用；容差声明）；`docs/phase1-acceptance.md`（P1-R1–R6 + spec §8.3 对照 + 支持/限制矩阵）；结论：证据不足/不支持主动策略升级，真实账户 Gate 未触发
+    - 全量 **751/751**；Phase 1 收官；Phase 1.5 未启动（需用户确认）
 
 ---
 
@@ -806,7 +824,7 @@ uv run baseline --strategy B1 --write-account     # 同时把模拟账户写入�
 # Streamlit 信号面板 (默认 http://localhost:8501)
 uv run streamlit run dashboard/app.py
 
-# 全量测试 (740)
+# 全量测试 (751)
 uv run pytest tests/ -v
 
 # Phase 1 研究 (M1–M5; 详见 HANDOFF/README; 默认 dry-run 的命令需 --apply 才写库/实验)
@@ -816,6 +834,7 @@ uv run factor-check                                           # 因子注册表 
 uv run python scripts/run_factor_eval.py [--apply]            # RankIC/ICIR (默认 dev/val)
 uv run python scripts/run_portfolio_compare.py [--apply]      # B0/B1/A/F1/F2 对照
 uv run python scripts/run_m5.py freeze|test|neighborhood|cost-stress|report  # P1-M5 编排
+uv run python scripts/run_m6_verify.py                       # P1-M6 独立验证（36 项）
 
 # 权益事件登记 (M8; --check 列出未登记巨幅跳变; --apply 登记已核验清单)
 uv run python scripts/register_equity_events.py --check

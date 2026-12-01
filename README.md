@@ -5,7 +5,7 @@
 > **第一次使用？请先读 [`docs/user_guide.md`](docs/user_guide.md)** —— 从安装、配置、添加 ETF、
 > 录入交易到读懂输出的完整手册。
 
-> **状态**: Phase 0.5 与 Phase 1.1 已完成；**Phase 1 研究进行中**（P1-M1–M5 已完成；M6 独立验证与验收待启动）。
+> **状态**: Phase 0.5 与 Phase 1.1 已完成；**Phase 1 研究已完成（P1-M1–M6，2026-11-25）**；Phase 1.5 未启动（需确认）。
 > **仅为研究与模拟用途** —— 未接入真实账户、不构成投资建议；阶段完成 ≠ 允许实盘，
 > 真实账户启用需另行评估（见文末"安全边界"）。
 
@@ -33,7 +33,7 @@ uv run daily
 | `uv run baseline --strategy B0\|B1` | B0/B1 基准模拟（研究示例配置; `--write-account` 落库模拟账户） |
 | `uv run account-import ...` | 账户事件录入（真实成交/出入金唯一通道） |
 | `uv run streamlit run dashboard/app.py` | 面板：账户与信号（只读）＋ **单标的诊断**（Phase 1.1；刷新/观察名单经受控写入口） |
-| `uv run pytest tests/ -q` | 全量测试（740） |
+| `uv run pytest tests/ -q` | 全量测试（751） |
 
 ## 账户事件录入（Phase 0.5）
 
@@ -74,7 +74,7 @@ uv run baseline --strategy B0 --write-account                        # 同时把
 - 只有日线数据时，现金流时点按"日终估值点"近似并随报告标注，不把未知时点当作精确 TWR
 - 面板（只读连接）提供：实际 vs 目标、待处理建议与反馈、B0/B1/A 净值对照（各账户独立，不相加）
 
-## Phase 1 研究功能怎么用（M1–M5，2026-11-25）
+## Phase 1 研究功能怎么用（M1–M6，2026-11-25）
 
 > **先说明**：这些是**命令行研究工具**，面板（dashboard）里没有入口；输出用于研究与验证，
 > **不生成买入建议、不自动交易**。运行前先 `uv sync`，并确保行情已通过 `uv run daily` 更新
@@ -129,8 +129,8 @@ uv run python scripts/run_factor_eval.py --apply    # 写入 experiments 表
   实验记录在 DuckDB `experiments` 表（`kind=factor_eval`）。
 - **怎么读**：`ic_mean` = RankIC 均值（>0 表示因子值越高、未来 21 日收益越高，F2 已按反向调整）；
   `icir` = IC 均值/波动（本版本不年化）；`group_means` = 3 组平均收益，**单调性比单点 IC 更重要**。
-- **当前结论（必须知道）**：F1/F2 在 dev/val 的 IC 符号与分组方向不一致 → **证据不足/不稳定**，
-  不能当交易信号使用；测试集 2025–2026 **尚未使用**，不要为了好看反复调参。
+- **当前结论（必须知道）**：F1/F2 在 dev/val/test 三段符号不一致 → **证据不足/不稳定**，
+  不能当交易信号使用；测试集已于 M5 一次性运行（见 5)），不要重跑或调参。
 
 ### 4) 组合对照与消融：主动策略是否跑赢基准（M4）
 
@@ -166,9 +166,21 @@ uv run python scripts/run_m5.py report        # 汇总 M5_REPORT.md
 - 结论：F1/F2 三段符号不一致 → **证据不足/不稳定**；主动策略未超 B0/B1 → **不支持升级**；报告
   `data/backtests/m5/M5_REPORT.md`。若 `test` 检测到 `test_run.json` 会拒绝重跑——这是纪律要求。
 
+### 6) 独立验证与验收（M6）
+
+```powershell
+uv run python scripts/run_m6_verify.py        # 只读；报告 data/backtests/m6/
+```
+
+- **36 项逐点/逐事件核对全部通过**：F1/F2 各 34,282 点（0 不一致）；RankIC dev/val/test
+  全部决策日；Top-5 权重 600/610 点；A/F2 净值各 1,213 日、B0/B1 各 1,212 日；费用 4 项。
+- 容差：因子 atol 1e-10 / rtol 1e-9；IC 1e-10；权重 1e-12；净值/费用 0.01 元；超容差退出码 1。
+- 验收报告：`docs/phase1-acceptance.md`（P1-R1–R6 对照、spec §8.3 验收清单、支持/限制矩阵）。
+- 结论：F1/F2 与主动策略**证据不足/不支持升级**；Phase 1 完成 ≠ 实盘授权，真实账户 Gate 未触发。
+
 ### 这些结果在哪里看？
 
-- 面板目前只展示账户/信号与单标的诊断（Phase 0.5/1.1）；**M1–M5 研究结果不在面板中**。
+- 面板目前只展示账户/信号与单标的诊断（Phase 0.5/1.1）；**M1–M6 研究结果不在面板中**。
 - 直接看报告目录 `data/backtests/`；实验记录在 `experiments` 表（只读查询，勿与账户/建议混淆）。
 - 口径边界：执行/估值用原始价；研究因子用总收益序列；回测引擎仍不注入分红/份额事件；真实账户 Gate 未触发。
 
@@ -188,7 +200,7 @@ uv run python scripts/run_m5.py report        # 汇总 M5_REPORT.md
 
 ## 开发阶段与安全边界
 
-- Phase 0 / 0.5 / 1.1 已完成；**Phase 1 研究进行中**（P1-M1 数据/账本/回测前置 + P1-M2 因子注册 + P1-M3 因子评估 + P1-M4 组合对照与消融 + P1-M5 一次性测试/邻域/成本压力完成；M6 独立验证与验收待启动）。
-- 后续：Phase 1 剩余 M6（等价独立验证/验收）；之后 Phase 1.5（风险/因子归因与策略治理）、Phase 2（可选 ML）、Phase 3（远期）。
+- Phase 0 / 0.5 / 1.1 已完成；**Phase 1 研究已完成（P1-M1–M6，2026-11-25）**，验收报告 `docs/phase1-acceptance.md`；Phase 1.5 未启动（需确认）。
+- 后续：Phase 1.5（风险/因子归因与策略治理，需用户确认）、Phase 2（可选 ML）、Phase 3（远期）。
 - **Gate**：工程 Gate（公式/时序/账本/错误处理）与 P05 验收已完成；**真实账户启用 Gate 未触发** ——
   需账户核对、明确配置、缺陷关闭、前瞻运行证据与用户明确启用，均不随本阶段完成自动满足。
