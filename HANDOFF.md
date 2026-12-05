@@ -32,11 +32,12 @@
 2. **本文件 HANDOFF.md** — 收官状态、已知限制与恢复路径、下一步
 3. **`docs/task-phase1.md` — Phase 1 任务、评估契约与证据**（P1-M0–M6 ✅；Phase 1 已收官）
 4. **`docs/phase1-acceptance.md` — Phase 1 验收报告**（P1-R1–R6 / spec §8.3 对照 / 独立验证 / 支持与限制矩阵）
-5. `docs/task-phase1.1.md` — §11 验收与交接报告（P11-A1–A10 对照 / 在线演示 / 支持矩阵 / 历史参考）
-6. `docs/PROJECT_MEMORY.md` — EV-028…EV-044、I-01…I-09、§七常用命令
-7. `docs/spec.md`（v3.1）— 业务定义（§8.3 = Phase 1；§8.4 = Phase 1.1；§8.5 = Phase 1.5）
-8. `docs/plan-phase1.1.md` — Phase 1.1 实施方法（已执行完毕，历史参考）
-9. `docs/task-phase0.5.md` + `docs/phase0.5-audit.md` — Phase 0.5 历史与审计
+5. **`docs/task-phase1.5.md` — Phase 1.5 任务与口径**（已创建；**未启动**，需用户确认 M0-04）
+6. `docs/task-phase1.1.md` — §11 验收与交接报告（P11-A1–A10 对照 / 在线演示 / 支持矩阵 / 历史参考）
+7. `docs/PROJECT_MEMORY.md` — EV-028…EV-044、I-01…I-09、§七常用命令
+8. `docs/spec.md`（v3.1）— 业务定义（§8.3 = Phase 1；§8.4 = Phase 1.1；§8.5 = Phase 1.5）
+9. `docs/plan-phase1.1.md` — Phase 1.1 实施方法（已执行完毕，历史参考）
+10. `docs/task-phase0.5.md` + `docs/phase0.5-audit.md` — Phase 0.5 历史与审计
 
 ### ⚠️ 状态认知（务必先消化）
 
@@ -138,7 +139,7 @@ uv run daily / fetch-data / backtest / baseline / account-import  # 既有命令
 
 ## 下一步（由用户确认）
 
-- **Phase 1.5（未启动，需用户确认）**：风险贡献/风险平价、Brinson/因子暴露归因、执行偏差分析、策略生命周期治理（watch/paused/retired）；按证据推进，不承诺必然优于简单配置。**不自动开始。**
+- **Phase 1.5（未启动，需用户确认）**：任务文件 `docs/task-phase1.5.md` 已创建（P15-R1–R5、D1–D9、M0–M5、预注册口径、验收与不做清单）；确认 M0-04 后才进入执行。**不自动开始。**
 - Phase 1 验收已完成：`docs/phase1-acceptance.md`（P1-R1–R6 + spec §8.3 对照 + 支持/限制矩阵）；独立验证 `data/backtests/m6/verification.md`（36/36）。
 - 可选准备：录入真实账户（`account-import`）写入 `settings.rebalancing.account`，观察 paper 运行（真实账户启用 Gate 的前瞻证据）。
 - 可选：打开面板体验单标的诊断（真实库已有 6 份演示快照与 3 条观察名单，可直接查看）。

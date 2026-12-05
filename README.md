@@ -201,6 +201,6 @@ uv run python scripts/run_m6_verify.py        # 只读；报告 data/backtests/m
 ## 开发阶段与安全边界
 
 - Phase 0 / 0.5 / 1.1 已完成；**Phase 1 研究已完成（P1-M1–M6，2026-11-25）**，验收报告 `docs/phase1-acceptance.md`；Phase 1.5 未启动（需确认）。
-- 后续：Phase 1.5（风险/因子归因与策略治理，需用户确认）、Phase 2（可选 ML）、Phase 3（远期）。
+- 后续：Phase 1.5（风险/因子归因与策略治理，任务文件 `docs/task-phase1.5.md` 已创建、**未启动**，需用户确认）、Phase 2（可选 ML）、Phase 3（远期）。
 - **Gate**：工程 Gate（公式/时序/账本/错误处理）与 P05 验收已完成；**真实账户启用 Gate 未触发** ——
   需账户核对、明确配置、缺陷关闭、前瞻运行证据与用户明确启用，均不随本阶段完成自动满足。
