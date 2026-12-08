@@ -2,7 +2,7 @@
 
 > **生成时间**: 2026-11-25（Phase 1 M6 完成 / Phase 1 收官）| **分支**: `main` | **最新提交**: `7577032 phase 1 m5: frozen test, neighborhood, cost stress`（M6 未提交）
 > **当前状态**: Phase 1.1 ✅ 完成；**Phase 1 ✅ 完成（P1-M0–M6）**；验收报告 `docs/phase1-acceptance.md`
-> **下一步**: Phase 1.5（风险/因子归因、策略治理）需用户确认后启动；真实账户启用 Gate 未触发
+> **下一步**: **P1.6 统一研究计划已确认（v5）并开始 M0**；**P1.6 完成后再启动 Phase 1.5（不并行）**；真实账户启用 Gate 未触发
 
 ## Phase 1 进度快照（2026-11-25）
 
@@ -32,17 +32,18 @@
 2. **本文件 HANDOFF.md** — 收官状态、已知限制与恢复路径、下一步
 3. **`docs/task-phase1.md` — Phase 1 任务、评估契约与证据**（P1-M0–M6 ✅；Phase 1 已收官）
 4. **`docs/phase1-acceptance.md` — Phase 1 验收报告**（P1-R1–R6 / spec §8.3 对照 / 独立验证 / 支持与限制矩阵）
-5. **`docs/task-phase1.5.md` — Phase 1.5 任务与口径**（已创建；**未启动**，需用户确认 M0-04）
-6. `docs/task-phase1.1.md` — §11 验收与交接报告（P11-A1–A10 对照 / 在线演示 / 支持矩阵 / 历史参考）
-7. `docs/PROJECT_MEMORY.md` — EV-028…EV-044、I-01…I-09、§七常用命令
-8. `docs/spec.md`（v3.1）— 业务定义（§8.3 = Phase 1；§8.4 = Phase 1.1；§8.5 = Phase 1.5）
-9. `docs/plan-phase1.1.md` — Phase 1.1 实施方法（已执行完毕，历史参考）
-10. `docs/task-phase0.5.md` + `docs/phase0.5-audit.md` — Phase 0.5 历史与审计
+5. **`docs/task-phase1.5.md` — Phase 1.5 任务与口径**（已创建；**P1.6 完成后再启动，不并行**）
+6. **`docs/task-phase1.6.md` — 日频研究流水线补齐（v5）**（统一研究计划已确认；F1–F5 同代码/数据重跑；2025–2026 降级已观察；M0 进行中）
+7. `docs/task-phase1.1.md` — §11 验收与交接报告（P11-A1–A10 对照 / 在线演示 / 支持矩阵 / 历史参考）
+8. `docs/PROJECT_MEMORY.md` — EV-028…EV-044、I-01…I-09、§七常用命令
+9. `docs/spec.md`（v3.1）— 业务定义（§8.3 = Phase 1；§8.4 = Phase 1.1；§8.5 = Phase 1.5）
+10. `docs/plan-phase1.1.md` — Phase 1.1 实施方法（已执行完毕，历史参考）
+11. `docs/task-phase0.5.md` + `docs/phase0.5-audit.md` — Phase 0.5 历史与审计
 
 ### ⚠️ 状态认知（务必先消化）
 
 - **Phase 0.5 + M8 完成**（2026-09-20）；**Phase 1.1 完成**（2026-09-29）；**Phase 1 M1–M5 已提交**（`5a69f20`/`adce8e8`/`aadcba1`/`5f36835`/`7577032`）；**M6 已完成、待提交**（P1-R1–R6 ✅，Phase 1 收官）。
-- **后续阶段**：Phase 1.5（风险/因子归因、策略治理）**需用户确认后启动**；不自动开始。
+- **后续阶段**：**P1.6 统一研究计划已确认**（v5；F1–F5 同时重跑，滚动稳定性为主）；**P1.6 完成后再启动 Phase 1.5（不并行）**；不自动进入 Phase 2。
 - 真实库：schema **v8**；19 只 ETFs（行情至 **2026-09-29**）；`equity_events` **13 条全部 verified**（官方拆分/合并比例 + 1 条分红 0.35 元/份）；诊断数据：`securities` 7179 / `diag_price_daily` 11,943 / `diagnostic_snapshots` 6 / `watchlist` 3（含 603237）；**0 账户 / 0 建议 / 22 条实验（6 factor_eval + 16 portfolio_compare/ablation）**。
 - 研究规则声明：技术评分（diag-v0.1-research）与条件阈值（cond-v0.1-research）均为**研究示例**，未经有效性验证，页面已标注；缺失不视为低风险。
 - 研究口径（P1-M1）：研究总收益序列 `rp:v1:84b73c560c57`（`data/cleaned/research_prices/`，不用于成交）；权益入账仅模拟账户验证（真实账户需 `--allow-real`）；回测引擎执行/估值仍用原始价，**未注入分红/份额事件**。
@@ -133,13 +134,14 @@ uv run daily / fetch-data / backtest / baseline / account-import  # 既有命令
 | YAML 科学计数 | PyYAML(1.1) 不解析 `5.0e6`（需带符号或写全数字）；规则卡用整数/小数全写 |
 | 真实库可变状态 | 针对真实库的 UI/数据测试不要假设"名单为空/无账户"永远成立；用 `QUANT_PILOT_DB` + 临时库隔离断言 |
 | 测试值手工重算 | 改测试期望先手算（整手/最低收费/顺序分配/起点日约定会改变结果） |
-| 不提前开发 | 不启动 Phase 1.5/Phase 2；新阶段需用户确认 |
+| 不提前开发 | 不启动 Phase 2；P1.5/P1.6 按用户确认执行；新阶段需用户确认 |
 
 ---
 
 ## 下一步（由用户确认）
 
-- **Phase 1.5（未启动，需用户确认）**：任务文件 `docs/task-phase1.5.md` 已创建（P15-R1–R5、D1–D9、M0–M5、预注册口径、验收与不做清单）；确认 M0-04 后才进入执行。**不自动开始。**
+- **Phase 1.5（P1.6 完成后再启动，不并行）**：任务文件 `docs/task-phase1.5.md` 已创建（P15-R1–R5、D1–D9、M0–M5）；等 P1.6 验收后再开始；M1 的日权重可复用 P1.6-M1-02。
+- **P1.6（统一研究计划 v5，M0 进行中）**：`docs/task-phase1.6.md` 已确认；F1–F5 同代码/数据/预处理重跑；2025–2026 降级“已观察”；主证据=滚动稳定性；2026-10+（rp:v2）做前瞻。
 - Phase 1 验收已完成：`docs/phase1-acceptance.md`（P1-R1–R6 + spec §8.3 对照 + 支持/限制矩阵）；独立验证 `data/backtests/m6/verification.md`（36/36）。
 - 可选准备：录入真实账户（`account-import`）写入 `settings.rebalancing.account`，观察 paper 运行（真实账户启用 Gate 的前瞻证据）。
 - 可选：打开面板体验单标的诊断（真实库已有 6 份演示快照与 3 条观察名单，可直接查看）。

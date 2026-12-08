@@ -11,8 +11,8 @@
 | 字段                   | 值                                                                  |
 | :--------------------- | :------------------------------------------------------------------ |
 | **项目启动日期** | 2025-07-15                                                          |
-| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 ✅ 完成（P1-M0–M6, 2026-11-25；验收 `docs/phase1-acceptance.md`）；Phase 1.5 未启动（需用户确认）** |
-| **当前 Task**    | `docs/task-phase1.5.md` 已创建（Phase 1.5 未启动；需用户确认 M0-04）；`docs/task-phase1.1.md` 保留为历史 |
+| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 ✅ 完成（P1-M0–M6, 2026-11-25；验收 `docs/phase1-acceptance.md`）；P1.6 统一研究计划 v5（M0 进行中）；P1.5 顺序后续（不并行）** |
+| **当前 Task**    | `docs/task-phase1.6.md`（v5 统一研究计划；M0 进行中）；`docs/task-phase1.5.md`（P1.6 完成后再启动）；`docs/task-phase1.1.md` 保留为历史 |
 | **Phase 进度**   | Phase 0 代码 T0.1~T0.10 ✅ / §8.1 收尾补项 6 组 ✅（A0-1…A0-6 全部闭合；推送失败持久化转 M2） |
 | **Gate 状态**    | 工程 Gate + P05-D1–D8 ✅（审计 §5）; **真实账户启用 Gate 未触发**（需用户明确启用, spec §8.7） |
 | **最后更新**     | 2026-11-25 (P1-M6：独立验证 36/36；Phase 1 验收报告；全量 751/751) |
@@ -691,7 +691,8 @@
 | 任务路线图                           | `docs/task.md`                                  | P0    | ✅ T0.1 已完成               |
 | Phase 1 任务/评估契约与证据          | `docs/task-phase1.md`                           | P1    | ✅ P1-M0–M6                  |
 | Phase 1 验收报告                     | `docs/phase1-acceptance.md`                     | P1    | ✅ 2026-11-25                |
-| Phase 1.5 任务与口径                 | `docs/task-phase1.5.md`                         | P1.5  | ✅ 已创建；未启动            |
+| Phase 1.5 任务与口径                 | `docs/task-phase1.5.md`                         | P1.5  | ✅ 已创建；P1.6 后启动       |
+| Phase 1.6 统一研究计划               | `docs/task-phase1.6.md`                         | P1.6  | ✅ v5 已确认；M0 进行中      |
 | Phase 1 独立验证报告                 | `data/backtests/m6/verification.md`             | P1    | ✅ 36/36                     |
 | Akshare 双源获取 (Sina + eastmoney)  | `src/data_pipeline/fetchers/akshare_fetcher.py` | P0    | ✅ Sina 主力, eastmoney 备用 |
 | DuckDB 数据库 (19 ETFs, 34,073 rows) | `data/quant_pilot.duckdb`                       | P0    | ✅ 全量历史数据已入库        |
