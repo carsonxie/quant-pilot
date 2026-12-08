@@ -151,6 +151,37 @@ baselines:
     "518880": 0.10              # 黄金 (商品)
     "__CASH__": 0.20            # 现金 20%
 
+# --- Phase 1.6 研究增强 (P1.6-M0 冻结; 仅研究, 不改变 live 交易参数) ---
+phase16:
+  metrics:
+    trading_days: 252
+    risk_free_rate: 0.0          # 日频 rf = (1+rf)^(1/252)-1; 默认 0
+    turnover_convention: "double_sided"  # 报告双边; 单边=0.5×双边
+    holding_period: "lot_share_weighted" # 批次份额加权持有天数
+  signals:
+    f3_lookback: 60              # 波动率调整动量 60
+    f3_vol_window: 20            # 20 日对数收益 std(ddof=1)
+    f4_ma_window: 200            # tr_index MA200
+    f5_lookback: 5               # 短期反转 5 日
+  frequency:
+    grids: ["daily", "weekly", "monthly"]
+    buffer_bands: [0.02, 0.05]   # |actual-target| 权重带
+  rolling:
+    train_years: 3
+    test_years: 1
+    step_years: 1
+    purge_days: 21
+    label_horizon: 21
+  cost:
+    scenarios: ["zero", "legacy_stress", "research_stress_2x"]
+    break_even_k_max: 10.0
+    break_even_tol: 0.0001
+  primary:
+    frequency: "monthly"
+    buffer: 0.0
+    cost_scenario: "legacy_stress"
+    composite_factors: ["F1", "F2", "F5"]
+
 # --- 调仓规划 (M4; 目标 → 账户实际 → 建议) ---
 # band_points 为绝对百分点偏离触发带 (spec §5.4): 0.05 = 5 个百分点, 示例值;
 # 收益/风险参数修改前须向用户确认 (AGENTS §1.5)。空账户时本段不产生任何建议。

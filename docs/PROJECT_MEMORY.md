@@ -11,8 +11,8 @@
 | 字段                   | 值                                                                  |
 | :--------------------- | :------------------------------------------------------------------ |
 | **项目启动日期** | 2025-07-15                                                          |
-| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 ✅ 完成（P1-M0–M6, 2026-11-25；验收 `docs/phase1-acceptance.md`）；P1.6 统一研究计划 v5（M0 进行中）；P1.5 顺序后续（不并行）** |
-| **当前 Task**    | `docs/task-phase1.6.md`（v5 统一研究计划；M0 进行中）；`docs/task-phase1.5.md`（P1.6 完成后再启动）；`docs/task-phase1.1.md` 保留为历史 |
+| **当前 Phase**   | Phase 0.5 + M8 ✅ → Phase 1.1 ✅ 完成（P11-M0–M6, 2026-09-29）→ **Phase 1 ✅ 完成（P1-M0–M6, 2026-11-25；验收 `docs/phase1-acceptance.md`）；P1.6 统一研究计划 M0 完成（v5）；M1 待启动；P1.5 顺序后续** |
+| **当前 Task**    | `docs/task-phase1.6.md`（v5；M0 ✅ / M1 待启动）；`docs/task-phase1.5.md`（P1.6 完成后启动）；`docs/task-phase1.1.md` 保留为历史 |
 | **Phase 进度**   | Phase 0 代码 T0.1~T0.10 ✅ / §8.1 收尾补项 6 组 ✅（A0-1…A0-6 全部闭合；推送失败持久化转 M2） |
 | **Gate 状态**    | 工程 Gate + P05-D1–D8 ✅（审计 §5）; **真实账户启用 Gate 未触发**（需用户明确启用, spec §8.7） |
 | **最后更新**     | 2026-11-25 (P1-M6：独立验证 36/36；Phase 1 验收报告；全量 751/751) |
@@ -679,6 +679,19 @@
 - **影响范围**: `src/backtest/independent_verify.py`（新）；`scripts/run_m6_verify.py`（新）；`tests/test_m6_verify.py`（新）；`docs/phase1-acceptance.md`（新）；`docs/task-phase1.md` / `HANDOFF.md` / `README.md` / `docs/user_guide.md`；报告 `data/backtests/m6/verification.json/md`。
 - **后续动作**: Phase 1 收官；**Phase 1.5（风险/因子归因、策略治理）需用户确认后启动**；不自动开始；真实账户 Gate 未触发
 
+### EV-045 — P1.6-M0：统一研究计划起点核对与冻结 🟡
+
+- **日期**: 2026-12-08
+- **类型**: 研究计划启动 / 起点核对 / 口径冻结
+- **描述**:
+  - **用户确认**：Phase 1 与 P1.6 合并为**统一研究计划**；F1–F5 同代码/数据/预处理重跑；2025–2026 降级“已观察”；主证据=滚动稳定性；2026-10+（rp:v2）前瞻；**P1.6 完成后才启动 P1.5（不并行）**。
+  - **起点核对**（只读）：schema v8；19 ETF；2019-01-02–2026-09-29（34,282 行）；13 权益事件全部 verified；0 账户/建议/反馈/strategy_states；22 experiments（6 factor_eval + 10 portfolio_compare + 6 ablation）；rp:v1:84b73c560c57；751/751 测试。
+  - **能力矩阵**：已有数据/回测/评估/独立验证；缺 Sharpe/Calmar/回撤恢复/持仓周期/分年度/分品种/零摩擦、日权重导出、F3–F5、日/周/月+buffer、rolling、break-even；见 `docs/phase1.6-m0-audit.md`。
+  - **冻结**：`config/settings.yaml` 新增 `phase16`（rf/换手/持仓周期/信号/频率/rolling/成本/主分析）；freeze `data/backtests/phase16/m0/freeze.json`（freeze_id `b2957a44eef9ee24`）。
+  - **统一计划**：实验 ID `P16-*`；Phase 1 旧结果仅历史参考；M2-06 统一重跑；主分析月频/无 buffer/legacy_stress/F1–F5+合成分；全网格不选最优。
+- **影响范围**: `docs/task-phase1.6.md`（v5）；`docs/phase1.6-m0-audit.md`（新）；`config/settings.yaml`（phase16 研究段）；`data/backtests/phase16/m0/`（freeze/audit）。
+- **后续动作**: **P1.6-M1 指标模块**（metrics.py、日权重导出、零摩擦、分年度/分品种、报告/测试）→ M2 信号统一重跑 → M3 频率 → M4 rolling → M5 成本 → M6 验收；P1.5 在 P1.6 完成后启动
+
 ---
 
 ## 四、关键产出索引
@@ -692,7 +705,8 @@
 | Phase 1 任务/评估契约与证据          | `docs/task-phase1.md`                           | P1    | ✅ P1-M0–M6                  |
 | Phase 1 验收报告                     | `docs/phase1-acceptance.md`                     | P1    | ✅ 2026-11-25                |
 | Phase 1.5 任务与口径                 | `docs/task-phase1.5.md`                         | P1.5  | ✅ 已创建；P1.6 后启动       |
-| Phase 1.6 统一研究计划               | `docs/task-phase1.6.md`                         | P1.6  | ✅ v5 已确认；M0 进行中      |
+| Phase 1.6 统一研究计划               | `docs/task-phase1.6.md`                         | P1.6  | ✅ M0；M1 待启动            |
+| P1.6-M0 审计/冻结                    | `docs/phase1.6-m0-audit.md`                     | P1.6  | ✅ 2026-12-08                |
 | Phase 1 独立验证报告                 | `data/backtests/m6/verification.md`             | P1    | ✅ 36/36                     |
 | Akshare 双源获取 (Sina + eastmoney)  | `src/data_pipeline/fetchers/akshare_fetcher.py` | P0    | ✅ Sina 主力, eastmoney 备用 |
 | DuckDB 数据库 (19 ETFs, 34,073 rows) | `data/quant_pilot.duckdb`                       | P0    | ✅ 全量历史数据已入库        |
