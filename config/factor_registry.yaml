@@ -32,17 +32,17 @@
 
 # 元数据
 metadata:
-  registry_version: "1.1"
-  last_updated: "2026-11-25"
-  total_factors: 2
+  registry_version: "1.2"
+  last_updated: "2026-12-10"
+  total_factors: 5
   active_factors: 0
   deprecated_factors: 0
-  evaluating_factors: 2
-  note: "factors 段 = Phase 1 收益预测因子 F1/F2 (evaluating; M3 评估); diagnostic_indicators 段 = Phase 1.1 诊断指标 (非收益预测因子, 不参与 IC 评估)"
+  evaluating_factors: 5
+  note: "factors 段 = Phase 1/P1.6 收益预测因子 F1–F5 (evaluating; M2 统一评估); diagnostic_indicators 段 = Phase 1.1 诊断指标 (非收益预测因子, 不参与 IC 评估)"
 
 # 因子索引 (按类别分组)
 index:
-  量价: ["F1", "F2"]
+  量价: ["F1", "F2", "F3", "F4", "F5"]
   基本面: []
   宏观: []
   情绪: []
@@ -125,6 +125,118 @@ factors:
       - date: "2026-11-25"
         change: "初始注册（f2.0）"
         reason: "P1-R2 第二个候选因子；复用 technical.calc_return_volatility"
+  F3:
+    name: "波动率调整动量_60"
+    version: "f3.0"
+    category: "量价"
+    direction: "正向"
+    status: "evaluating"
+    economic_hypothesis: >
+      风险调整后的中期趋势：过去 60 日收益除以同期波动率，让高波动与低波动
+      标的在同一尺度比较；经济含义是单位风险的趋势强度，不是绝对方向判断。
+    formula: "(TR_t / TR_(t-60) - 1) / std(ln(TR_t/TR_(t-1)), 20, ddof=1)"
+    description: "60 日动量除以 20 日已实现波动率（风险调整动量）"
+    inputs: "tr_index（data/cleaned/research_prices，rp:v1；总收益）"
+    units: "无量纲（收益/波动）"
+    window: "lookback=60, vol_window=20"
+    availability: "日频；决策时点=月末；标签需 21 交易日成熟"
+    missing_policy: "历史不足 80 或分母 ≤0/空 → null；不填充"
+    preprocessing: "截面百分位 rank（0–1；缺失不参与）"
+    horizon: "21 交易日"
+    applicable_universe: "19 只 ETF 研究池；按当日可用标的"
+    code_path: "factor_engineering.factors::vol_adjusted_momentum_60"
+    added_phase: "P1.6"
+    added_date: "2026-12-10"
+    params:
+      lookback: 60
+      vol_window: 20
+      min_samples: 80
+    evaluation:
+      ic_mean: null
+      ic_std: null
+      ir: null
+      quantile_monotonic: null
+      note: "P1.6-M2 统一评估（dev/val；不碰 2025–2026）"
+    related_factors: ["F1", "F2"]
+    used_by: ["P1.6-M2 统一信号评估"]
+    change_log:
+      - date: "2026-12-10"
+        change: "初始注册（f3.0）"
+        reason: "P1.6-M2 波动率调整动量；避免与 F1 同公式"
+  F4:
+    name: "均线趋势_200"
+    version: "f4.0"
+    category: "量价"
+    direction: "正向"
+    status: "evaluating"
+    economic_hypothesis: >
+      长期趋势/风险偏好：价格相对 200 日均线之上表示中期趋势向上，
+      截面中相对偏离更强的 ETF 可能延续；经济含义是趋势状态，不是估值。
+    formula: "TR_t / MA200(TR)_t - 1"
+    description: "总收益序列相对 200 日均线的偏离度（趋势）"
+    inputs: "tr_index（data/cleaned/research_prices，rp:v1；总收益；不用原始 close）"
+    units: "比例"
+    window: "200 个交易日"
+    availability: "日频；决策时点=月末；标签需 21 交易日成熟"
+    missing_policy: "历史不足 200 → null；不填充"
+    preprocessing: "截面百分位 rank（0–1；缺失不参与）"
+    horizon: "21 交易日"
+    applicable_universe: "19 只 ETF 研究池；按当日可用标的"
+    code_path: "factor_engineering.factors::ma_trend_200"
+    added_phase: "P1.6"
+    added_date: "2026-12-10"
+    params:
+      window: 200
+      min_samples: 200
+    evaluation:
+      ic_mean: null
+      ic_std: null
+      ir: null
+      quantile_monotonic: null
+      note: "P1.6-M2 统一评估（dev/val；不碰 2025–2026）"
+    related_factors: ["F1", "F3"]
+    used_by: ["P1.6-M2 统一信号评估"]
+    change_log:
+      - date: "2026-12-10"
+        change: "初始注册（f4.0）"
+        reason: "P1.6-M2 均线趋势；基于 tr_index，避免原始价假跳变"
+  F5:
+    name: "短期反转_5"
+    version: "f5.0"
+    category: "量价"
+    direction: "正向"
+    status: "evaluating"
+    economic_hypothesis: >
+      短期反转/流动性补偿：过去 5 日跌幅较大的 ETF 在下一期可能出现修复；
+      方向已取负（过去跌得多 → 分数高）；经济含义是短期均值回复，不是长期趋势。
+    formula: "-(TR_t / TR_(t-5) - 1)"
+    description: "5 日短期反转（取负的 5 日收益）"
+    inputs: "tr_index（data/cleaned/research_prices，rp:v1；总收益）"
+    units: "比例"
+    window: "5 个交易日"
+    availability: "日频；决策时点=月末；标签需 21 交易日成熟"
+    missing_policy: "历史不足 5 → null；不填充"
+    preprocessing: "截面百分位 rank（0–1；缺失不参与）"
+    horizon: "21 交易日"
+    applicable_universe: "19 只 ETF 研究池；按当日可用标的"
+    code_path: "factor_engineering.factors::short_reversal_5"
+    added_phase: "P1.6"
+    added_date: "2026-12-10"
+    params:
+      lookback: 5
+      min_samples: 6
+    evaluation:
+      ic_mean: null
+      ic_std: null
+      ir: null
+      quantile_monotonic: null
+      note: "P1.6-M2 统一评估（dev/val；不碰 2025–2026）"
+    related_factors: ["F1", "F2"]
+    used_by: ["P1.6-M2 统一信号评估"]
+    change_log:
+      - date: "2026-12-10"
+        change: "初始注册（f5.0）"
+        reason: "P1.6-M2 短期反转；与 F1/F2 互补"
 
 # ============================================================
 # 诊断指标 (Phase 1.1, P11-M3; 用途=diagnostic)

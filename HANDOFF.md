@@ -2,7 +2,7 @@
 
 > **生成时间**: 2026-11-25（Phase 1 M6 完成 / Phase 1 收官）| **分支**: `main` | **最新提交**: `7577032 phase 1 m5: frozen test, neighborhood, cost stress`（M6 未提交）
 > **当前状态**: Phase 1.1 ✅ 完成；**Phase 1 ✅ 完成（P1-M0–M6）**；验收报告 `docs/phase1-acceptance.md`
-> **下一步**: **P1.6-M1 完成**；**M2 信号统一重跑待启动**；P1.6 完成后再启动 Phase 1.5（不并行）；真实账户启用 Gate 未触发
+> **下一步**: **P1.6-M2 完成**；**M3 频率/buffer 待启动**；P1.6 完成后再启动 Phase 1.5（不并行）；真实账户启用 Gate 未触发
 
 ## Phase 1 进度快照（2026-11-25）
 
@@ -43,7 +43,7 @@
 ### ⚠️ 状态认知（务必先消化）
 
 - **Phase 0.5 + M8 完成**（2026-09-20）；**Phase 1.1 完成**（2026-09-29）；**Phase 1 M1–M5 已提交**（`5a69f20`/`adce8e8`/`aadcba1`/`5f36835`/`7577032`）；**M6 已完成、待提交**（P1-R1–R6 ✅，Phase 1 收官）。
-- **后续阶段**：**P1.6 M0/M1 完成**（v5；能力矩阵/冻结/指标/零摩擦/日权重）；**M2 信号统一重跑待启动**；P1.6 完成后再启动 Phase 1.5（不并行）；不自动进入 Phase 2。
+- **后续阶段**：**P1.6 M0–M2 完成**（v5；指标/零摩擦/日权重/F3–F5 统一评估）；**M3 频率/buffer 待启动**；P1.6 完成后再启动 Phase 1.5（不并行）；不自动进入 Phase 2。
 - 真实库：schema **v8**；19 只 ETFs（行情至 **2026-09-29**）；`equity_events` **13 条全部 verified**（官方拆分/合并比例 + 1 条分红 0.35 元/份）；诊断数据：`securities` 7179 / `diag_price_daily` 11,943 / `diagnostic_snapshots` 6 / `watchlist` 3（含 603237）；**0 账户 / 0 建议 / 22 条实验（6 factor_eval + 16 portfolio_compare/ablation）**。
 - 研究规则声明：技术评分（diag-v0.1-research）与条件阈值（cond-v0.1-research）均为**研究示例**，未经有效性验证，页面已标注；缺失不视为低风险。
 - 研究口径（P1-M1）：研究总收益序列 `rp:v1:84b73c560c57`（`data/cleaned/research_prices/`，不用于成交）；权益入账仅模拟账户验证（真实账户需 `--allow-real`）；回测引擎执行/估值仍用原始价，**未注入分红/份额事件**。
@@ -141,8 +141,8 @@ uv run daily / fetch-data / backtest / baseline / account-import  # 既有命令
 ## 下一步（由用户确认）
 
 - **Phase 1.5（P1.6 完成后再启动，不并行）**：任务文件 `docs/task-phase1.5.md` 已创建（P15-R1–R5、D1–D9、M0–M5）；等 P1.6 验收后再开始；M1 的日权重可复用 P1.6-M1-02。
-- **P1.6（统一研究计划 v5，M1 完成 / M2 待启动）**：M0 审计 `docs/phase1.6-m0-audit.md`、freeze `data/backtests/phase16/m0/freeze.json`（`b2957a44eef9ee24`）；M1 指标 `src/backtest/metrics.py`、日权重导出、`scripts/run_metrics_report.py`、报告 `data/backtests/phase16/metrics/`；全量 768/768。
-- **P1.6-M2（待启动）**：F1–F5 统一重跑/注册、相关性/合成、M2-06 对照表；随后 M3 频率 → M4 rolling → M5 成本 → M6 验收。
+- **P1.6（统一研究计划 v5，M2 完成 / M3 待启动）**：M0 审计 `docs/phase1.6-m0-audit.md`、freeze `data/backtests/phase16/m0/freeze.json`（`b2957a44eef9ee24`）；M1 指标 `src/backtest/metrics.py`、日权重导出、`scripts/run_metrics_report.py`；M2 F3–F5 注册 + `scripts/run_phase16_signals.py`；报告 `data/backtests/phase16/{metrics,signals}/`；全量 773/773。
+- **P1.6-M3（待启动）**：日/周/月 + 2pp/5pp buffer；因子臂 ATR 关、A 臂开；全网格不选最优；随后 M4 rolling → M5 成本 → M6 验收。
 - Phase 1 验收已完成：`docs/phase1-acceptance.md`（P1-R1–R6 + spec §8.3 对照 + 支持/限制矩阵）；独立验证 `data/backtests/m6/verification.md`（36/36）。
 - 可选准备：录入真实账户（`account-import`）写入 `settings.rebalancing.account`，观察 paper 运行（真实账户启用 Gate 的前瞻证据）。
 - 可选：打开面板体验单标的诊断（真实库已有 6 份演示快照与 3 条观察名单，可直接查看）。

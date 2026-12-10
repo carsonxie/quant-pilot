@@ -123,13 +123,13 @@ class TestRegistryConsistency:
         registry = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8"))
         factors = registry["factors"]
         indicators = registry["diagnostic_indicators"]
-        # P1 收益预测因子只含 F1/F2; 不混入 D01–D12 诊断指标
-        assert set(factors) == {"F1", "F2"}
+        # P1/P1.6 收益预测因子 F1–F5; 不混入 D01–D12 诊断指标
+        assert set(factors) == {"F1", "F2", "F3", "F4", "F5"}
         assert not set(factors) & set(indicators)
         for entry in factors.values():
-            assert entry["added_phase"] == "P1"
+            assert entry["added_phase"] in {"P1", "P1.6"}
             assert entry["status"] in {"evaluating", "active", "deprecated"}
-        assert "2026-11-25" in registry["metadata"]["last_updated"]
+        assert "2026-12-10" in registry["metadata"]["last_updated"]
 
 
 class TestScoringEngine:

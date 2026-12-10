@@ -67,3 +67,45 @@ def low_vol_20(
     _validate_values(values)
     min_p = min_periods if min_periods is not None else window
     return technical.calc_return_volatility(values, window, min_periods=min_p)
+
+
+@factor_entry("F3")
+def vol_adjusted_momentum_60(
+    values: pl.Series, *, lookback: int = 60, vol_window: int = 20,
+) -> pl.Series:
+    """60 日动量 / 20 日已实现波动率 (风险调整动量; 原始值).
+
+    ret = TR_t / TR_{t-lookback} - 1；vol = std(ln(TR_t/TR_{t-1}), vol_window)。
+    分母 ≤0 或空 → null；不填充。
+    """
+    _validate_values(values)
+    prev = values.shift(lookback)
+    ret = pl.when((prev > 0) & prev.is_not_null() & values.is_not_null()).then(
+        values / prev - 1.0,
+    ).otherwise(None)
+    vol = technical.calc_return_volatility(
+        values, vol_window, min_periods=vol_window,
+    )
+    expr = pl.when(
+        ret.is_not_null() & vol.is_not_null() & (vol > 1e-12),
+    ).then(ret / vol).otherwise(None)
+    return technical._eval(expr, name="vol_adjusted_momentum_60")
+
+
+@factor_entry("F4")
+def ma_trend_200(values: pl.Series, *, window: int = 200) -> pl.Series:
+    """均线趋势: TR_t / MA_window(TR)_t - 1 (基于总收益研究序列)."""
+    _validate_values(values)
+    ma = technical.calc_sma(values, window, min_periods=window)
+    return technical.calc_ma_deviation(values, ma)
+
+
+@factor_entry("F5")
+def short_reversal_5(values: pl.Series, *, lookback: int = 5) -> pl.Series:
+    """短期反转: -(TR_t / TR_{t-lookback} - 1); 过去跌得多 → 分数高."""
+    _validate_values(values)
+    prev = values.shift(lookback)
+    expr = pl.when((prev > 0) & prev.is_not_null() & values.is_not_null()).then(
+        -(values / prev - 1.0),
+    ).otherwise(None)
+    return technical._eval(expr, name="short_reversal_5")

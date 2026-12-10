@@ -83,7 +83,7 @@ Q1–Q6 均已确认：统一研究计划；先不改池；`metrics.py`；零摩
 - M0-03 Q1–Q6 确认 ✅
 - M0-04 口径/配置冻结 ✅（`settings.phase16` 已加；751 测试通过）
 - M0-05 统一研究计划合并方案 ✅
-- **M0 完成；M1 已于 2026-12-09 完成**：`metrics.py`、日权重导出、零摩擦、分年度/分品种、报告/测试；见 `docs/task-phase1.6.md` M1 结果与 `data/backtests/phase16/metrics/`。
+- **M0 完成；M1 已于 2026-12-09 完成；M2 已于 2026-12-10 完成**：`metrics.py`/日权重/零摩擦；F3–F5 注册与 F1–F5 统一评估；见 `docs/task-phase1.6.md` M1/M2 结果与 `data/backtests/phase16/{metrics,signals}/`。
 
 ## 7. 风险与开放问题
 
