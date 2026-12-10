@@ -132,6 +132,15 @@ CALIBER_NOTE = (
     "(研究总收益序列 rp:v1 见 research_prices; 权益入账见 equity_accounting)"
 )
 
+WEIGHTS_SCHEMA = {
+    "date": pl.Date,
+    "symbol": pl.Utf8,
+    "shares": pl.Int64,
+    "price": pl.Float64,
+    "value": pl.Float64,
+    "weight": pl.Float64,
+}
+
 
 @dataclass
 class BacktestResult:
@@ -144,6 +153,9 @@ class BacktestResult:
     caliber_note: str = CALIBER_NOTE
     stop_events: list[dict] = field(default_factory=list)  # 状态化 ATR 触发记录
     stateful_atr: bool = False
+    weights: pl.DataFrame = field(
+        default_factory=lambda: pl.DataFrame(schema=WEIGHTS_SCHEMA),
+    )  # 可选日终分品种权重 (export_weights=True)
 
     def summary(self) -> str:
         """人类可读摘要."""
@@ -183,6 +195,7 @@ class CustomLoopBacktest:
         stateful_atr: bool = False,
         risk_manager: RiskManager | None = None,
         cooldown_days: int = 5,
+        export_weights: bool = False,
     ) -> None:
         """初始化引擎.
 
@@ -195,6 +208,7 @@ class CustomLoopBacktest:
                 保持既有买入持有验收不变; 供 A 路径/消融)
             risk_manager: ATR 参数提供者 (缺省 RiskManager())
             cooldown_days: 止损退出后的冷却天数 (自然日近似, 与 daily 一致)
+            export_weights: True 时导出日终分品种权重 (不改现有 NAV/metrics)
         """
         if initial_cash <= 0:
             raise ValueError(f"initial_cash 必须为正: {initial_cash}")
@@ -206,6 +220,7 @@ class CustomLoopBacktest:
         self.stateful_atr = bool(stateful_atr)
         self.risk_manager = risk_manager or RiskManager()
         self.cooldown_days = max(0, int(cooldown_days))
+        self.export_weights = bool(export_weights)
 
         # 运行时状态
         self.cash = float(initial_cash)                # 可用现金 (卖出款当日可用于买入)
@@ -215,6 +230,7 @@ class CustomLoopBacktest:
         self.trades: list[Trade] = []
         self.pending_sells: list[dict] = []
         self.nav_records: list[dict] = []
+        self.weight_records: list[dict] = []
         self.last_nav = float(initial_cash)
         self.last_close: dict[str, float] = {}
 
@@ -284,6 +300,24 @@ class CustomLoopBacktest:
             position_value = self._mark_to_market(d)
             total_nav = self.cash + position_value
             self.last_nav = total_nav
+            if self.export_weights and total_nav > 0:
+                for symbol, pos in self.positions.items():
+                    if pos.shares <= 0:
+                        continue
+                    price = self.closes.get(symbol, {}).get(d)
+                    if price is None:
+                        price = self.last_close.get(symbol)
+                    if price is None:
+                        continue
+                    value = pos.shares * float(price)
+                    self.weight_records.append({
+                        "date": d,
+                        "symbol": symbol,
+                        "shares": int(pos.shares),
+                        "price": float(price),
+                        "value": value,
+                        "weight": value / total_nav,
+                    })
             self.nav_records.append({
                 "date": d,
                 "cash": self.cash,
@@ -303,6 +337,10 @@ class CustomLoopBacktest:
             metrics=metrics,
             stop_events=list(self.stop_events),
             stateful_atr=self.stateful_atr,
+            weights=(
+                pl.DataFrame(self.weight_records, schema=WEIGHTS_SCHEMA)
+                if self.weight_records else pl.DataFrame(schema=WEIGHTS_SCHEMA)
+            ),
         )
 
     # ------------------------------------------------------------------
@@ -711,6 +749,7 @@ def run_custom_backtest(
     position_cap: float | dict[date, float] | None = None,
     stateful_atr: bool = False,
     cooldown_days: int = 5,
+    export_weights: bool = False,
 ) -> BacktestResult:
     """回测入口 (自研轻量循环 v0.1).
 
@@ -723,6 +762,7 @@ def run_custom_backtest(
         position_cap: 动态仓位上限 (None=100%)
         stateful_atr: True 时启用与 daily 同源的持有期状态化 ATR (默认 False)
         cooldown_days: 止损退出后的冷却天数
+        export_weights: True 时导出日终分品种权重 (不改现有指标)
 
     Returns:
         BacktestResult
@@ -744,6 +784,7 @@ def run_custom_backtest(
         stateful_atr=stateful_atr,
         risk_manager=risk_manager,
         cooldown_days=cooldown_days,
+        export_weights=export_weights,
     )
     return engine.run(ohlcv, target_weights)
 
