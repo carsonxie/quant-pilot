@@ -208,7 +208,7 @@ diagnostics:
 # --- 消息推送 ---
 notification:
   channel: "pushplus"           # pushplus / feishu / email
-  pushplus_token: "41cf24ec1e854e3d8a188fd66403e5d3"            # 从环境变量或本地文件读取
+  pushplus_token: ""            # 真实 token 只走环境变量 PUSHPLUS_TOKEN, 不落盘 (EV-012)
   retry_count: 3
 
 # --- 日志 ---

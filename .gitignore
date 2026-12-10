@@ -40,6 +40,11 @@ notebooks/*.ipynb
 .env.local
 *.secret
 
+# --- 私有文档 (不入库) ---
+docs/background.md
+docs/PROJECT_MEMORY.md
+docs/account_events_template.csv
+
 # --- uv lock (保留 pyproject.toml 即可) ---
 uv.lock
 
