@@ -40,13 +40,14 @@ def _targets() -> pl.DataFrame:
     })
 
 
-def _engine(stateful_atr: bool = True) -> CustomLoopBacktest:
+def _engine(stateful_atr: bool = True, buffer_band: float = 0.0) -> CustomLoopBacktest:
     return CustomLoopBacktest(
         initial_cash=100_000.0,
         settlement={SYMBOL: "T+1"},
         stateful_atr=stateful_atr,
         risk_manager=RiskManager(atr_period=2, atr_multiplier=2.0),
         cooldown_days=5,
+        buffer_band=buffer_band,
     )
 
 
@@ -113,6 +114,15 @@ class TestStatefulStopExecution:
         assert not [t for t in result.trades if t.note == "状态化ATR止损"]
         final_nav = result.nav["total_nav"][-1]
         assert final_nav > 0
+
+    def test_buffer_does_not_suppress_stop(self):
+        result = _engine(buffer_band=0.10).run(_ohlcv(), _targets())
+        sells = [
+            t for t in result.trades
+            if t.side == "SELL" and t.note == "状态化ATR止损"
+        ]
+        assert len(sells) == 1
+        assert sells[0].trade_date == DATES[7]
 
 
 class TestSettingsWiring:

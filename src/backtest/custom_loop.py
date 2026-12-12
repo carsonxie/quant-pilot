@@ -196,6 +196,7 @@ class CustomLoopBacktest:
         risk_manager: RiskManager | None = None,
         cooldown_days: int = 5,
         export_weights: bool = False,
+        buffer_band: float = 0.0,
     ) -> None:
         """初始化引擎.
 
@@ -209,6 +210,7 @@ class CustomLoopBacktest:
             risk_manager: ATR 参数提供者 (缺省 RiskManager())
             cooldown_days: 止损退出后的冷却天数 (自然日近似, 与 daily 一致)
             export_weights: True 时导出日终分品种权重 (不改现有 NAV/metrics)
+            buffer_band: 权重偏离带宽; |actual-target| ≤ band 不调仓; 目标 0 始终清零
         """
         if initial_cash <= 0:
             raise ValueError(f"initial_cash 必须为正: {initial_cash}")
@@ -221,6 +223,9 @@ class CustomLoopBacktest:
         self.risk_manager = risk_manager or RiskManager()
         self.cooldown_days = max(0, int(cooldown_days))
         self.export_weights = bool(export_weights)
+        if not 0.0 <= buffer_band < 1.0:
+            raise ValueError(f"buffer_band 必须在 [0,1): {buffer_band}")
+        self.buffer_band = float(buffer_band)
 
         # 运行时状态
         self.cash = float(initial_cash)                # 可用现金 (卖出款当日可用于买入)
@@ -519,6 +524,21 @@ class CustomLoopBacktest:
 
         all_syms = sorted((set(self.positions) | set(target_shares)) - skip)
 
+        # Buffer band: |actual-target| ≤ band 不交易; 目标 0 始终清零.
+        if self.buffer_band > 0 and nav_base > 0:
+            for sym in all_syms:
+                cur = self.positions[sym].shares if sym in self.positions else 0
+                tgt = target_shares.get(sym, 0)
+                if tgt == 0:
+                    continue
+                price = self.opens.get(sym, {}).get(d)
+                if price is None or price <= 0:
+                    continue
+                actual_w = cur * price / nav_base
+                target_w = tgt * price / nav_base
+                if abs(actual_w - target_w) <= self.buffer_band:
+                    target_shares[sym] = cur
+
         # 卖出优先 (释放资金; A股卖出资金当日可用)
         for sym in all_syms:
             cur = self.positions[sym].shares if sym in self.positions else 0
@@ -750,6 +770,7 @@ def run_custom_backtest(
     stateful_atr: bool = False,
     cooldown_days: int = 5,
     export_weights: bool = False,
+    buffer_band: float = 0.0,
 ) -> BacktestResult:
     """回测入口 (自研轻量循环 v0.1).
 
@@ -763,6 +784,7 @@ def run_custom_backtest(
         stateful_atr: True 时启用与 daily 同源的持有期状态化 ATR (默认 False)
         cooldown_days: 止损退出后的冷却天数
         export_weights: True 时导出日终分品种权重 (不改现有指标)
+        buffer_band: 权重偏离带宽; |actual-target| ≤ band 不调仓
 
     Returns:
         BacktestResult
@@ -785,6 +807,7 @@ def run_custom_backtest(
         risk_manager=risk_manager,
         cooldown_days=cooldown_days,
         export_weights=export_weights,
+        buffer_band=buffer_band,
     )
     return engine.run(ohlcv, target_weights)
 

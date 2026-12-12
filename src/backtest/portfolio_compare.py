@@ -204,6 +204,7 @@ def run_custom_strategy(
     *,
     stateful_atr: bool,
     export_weights: bool = False,
+    buffer_band: float = 0.0,
 ) -> BacktestResult:
     return run_custom_backtest(
         ohlcv, targets,
@@ -213,6 +214,7 @@ def run_custom_strategy(
         stateful_atr=stateful_atr,
         cooldown_days=int(settings.get("rebalancing", {}).get("cooldown_days", 5)),
         export_weights=export_weights,
+        buffer_band=buffer_band,
     )
 
 
