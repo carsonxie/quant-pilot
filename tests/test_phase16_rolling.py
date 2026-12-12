@@ -32,6 +32,17 @@ def test_signal_start_is_last_month_end_before_test():
     assert start == date(2021, 12, 31)
 
 
+def test_signal_start_excludes_partial_test_month():
+    calendar = [
+        date(2019, 12, 30), date(2019, 12, 31),
+        date(2020, 1, 2), date(2020, 1, 23),
+    ]
+    start = rolling._signal_start(
+        calendar, date(2019, 1, 2), date(2020, 1, 2),
+    )
+    assert start == date(2019, 12, 31)
+
+
 def test_observed_is_not_a_clean_fold():
     observed = rolling.observed_fold()
     assert observed["name"] == "2025-2026_observed"

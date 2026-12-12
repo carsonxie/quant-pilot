@@ -110,7 +110,9 @@ def _sim_inputs(db, settings: dict):
 
 def _signal_start(calendar: list[date], train_start: date, test_start: date) -> date:
     dates = month_ends(calendar, train_start, test_start)
-    prior = [day for day in dates if day <= test_start]
+    prior = [day for day in dates if day < test_start]
+    if not prior:
+        prior = [day for day in dates if day <= test_start]
     return max(prior) if prior else dates[0]
 
 
