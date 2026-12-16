@@ -269,3 +269,108 @@ def parse_event_time(value: str | datetime) -> datetime:
     if isinstance(value, datetime):
         return value
     return datetime.fromisoformat(value)
+
+
+def vol_adjusted_momentum_60(
+    values: np.ndarray, *, lookback: int = 60, vol_window: int = 20,
+) -> np.ndarray:
+    """独立实现: 60 日收益 / 20 日对数收益 std (ddof=1)."""
+    values = np.asarray(values, dtype=float)
+    n = values.size
+    out = np.full(n, np.nan)
+    if n <= lookback:
+        return out
+    logret = np.full(n, np.nan)
+    prev, curr = values[:-1], values[1:]
+    valid = np.isfinite(prev) & np.isfinite(curr) & (prev > 0) & (curr > 0)
+    logret[1:][valid] = np.log(curr[valid] / prev[valid])
+    for i in range(lookback, n):
+        start = values[i - lookback]
+        if not np.isfinite(start) or start <= 0 or not np.isfinite(values[i]):
+            continue
+        chunk = logret[i - vol_window + 1 : i + 1]
+        chunk = chunk[np.isfinite(chunk)]
+        if chunk.size < vol_window or chunk.size < 2:
+            continue
+        vol = float(np.std(chunk, ddof=1))
+        if vol > 1e-12:
+            out[i] = (values[i] / start - 1.0) / vol
+    return out
+
+
+def ma_trend_200(values: np.ndarray, *, window: int = 200) -> np.ndarray:
+    """独立实现: TR / MA_window - 1."""
+    values = np.asarray(values, dtype=float)
+    n = values.size
+    out = np.full(n, np.nan)
+    if n < window:
+        return out
+    for i in range(window - 1, n):
+        chunk = values[i - window + 1 : i + 1]
+        if not np.all(np.isfinite(chunk)):
+            continue
+        ma = float(np.mean(chunk))
+        if ma > 0:
+            out[i] = values[i] / ma - 1.0
+    return out
+
+
+def short_reversal_5(values: np.ndarray, *, lookback: int = 5) -> np.ndarray:
+    """独立实现: -(TR_t / TR_{t-lookback} - 1)."""
+    values = np.asarray(values, dtype=float)
+    n = values.size
+    out = np.full(n, np.nan)
+    if n <= lookback:
+        return out
+    prev = values[:-lookback]
+    curr = values[lookback:]
+    valid = np.isfinite(prev) & np.isfinite(curr) & (prev > 0)
+    out[lookback:] = np.where(valid, -(curr / prev - 1.0), np.nan)
+    return out
+
+
+def annual_return_np(nav: np.ndarray, periods_per_year: int = 252) -> float | None:
+    values = np.asarray(nav, dtype=float)
+    if values.size < 2:
+        return None
+    years = (values.size - 1) / periods_per_year
+    return float((values[-1] / values[0]) ** (1.0 / years) - 1.0)
+
+
+def annual_vol_np(nav: np.ndarray, periods_per_year: int = 252) -> float | None:
+    values = np.asarray(nav, dtype=float)
+    if values.size < 3:
+        return None
+    returns = values[1:] / values[:-1] - 1.0
+    return float(np.std(returns, ddof=1) * np.sqrt(periods_per_year))
+
+
+def sharpe_np(
+    nav: np.ndarray, risk_free_rate: float = 0.0, periods_per_year: int = 252,
+) -> float | None:
+    values = np.asarray(nav, dtype=float)
+    if values.size < 3:
+        return None
+    returns = values[1:] / values[:-1] - 1.0
+    daily_rf = (1.0 + risk_free_rate) ** (1.0 / periods_per_year) - 1.0
+    excess = returns - daily_rf
+    std = float(np.std(excess, ddof=1))
+    if std <= 0:
+        return None
+    return float(np.mean(excess) / std * np.sqrt(periods_per_year))
+
+
+def max_drawdown_np(nav: np.ndarray) -> float | None:
+    values = np.asarray(nav, dtype=float)
+    if values.size < 2:
+        return None
+    drawdown = values / np.maximum.accumulate(values) - 1.0
+    return float(np.min(drawdown))
+
+
+def calmar_np(nav: np.ndarray) -> float | None:
+    annual = annual_return_np(nav)
+    mdd = max_drawdown_np(nav)
+    if annual is None or mdd is None or mdd >= 0:
+        return None
+    return float(annual / abs(mdd))
